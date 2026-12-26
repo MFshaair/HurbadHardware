@@ -321,5 +321,30 @@
       "COMPARE_MIXED_CATEGORY": "Alaabtu waa inay isku qayb ka ahaadaan",
       "COMPARE_LIMIT": "Waxaad isbarbardhigi kartaa ilaa 4 alaab"
     }
+  },
+  "home": {
+    "metaTitle": "Hurbad Hardware — Elektaroonig tayo sare leh Geeska Afrika",
+    "metaDescription": "Taleefanno, laptopyo, shabakad, CCTV iyo qalab kale oo dammaanad rasmi ah leh. Ku bixi EVC Plus, M-Pesa, Telebirr ama kaarka.",
+    "heroLabel": "Muuqaalada dukaanka",
+    "slideLabel": "Bogga {index} ee {total}",
+    "previousSlide": "Bogga hore",
+    "nextSlide": "Bogga xiga",
+    "goToSlide": "U gudub bogga {index}",
+    "shopByCategory": "Ka dooro qaybaha",
+    "flashSales": "Iibka degdegga ah",
+    "newArrivals": "Alaabta cusub",
+    "featuredBrands": "Astaamaha la doortay",
+    "recentlyViewed": "Waxaad dhawaan eegtay",
+    "trust": {
+      "warranty": "Dammaanad rasmi ah alaab kasta",
+      "payments": "Ku bixi EVC Plus, M-Pesa ama Telebirr",
+      "delivery": "Gaarsiin shan waddan",
+      "support": "Taageero WhatsApp maalin walba"
+    },
+    "assistant": {
+      "title": "Ma hubtid waxaad iibsanayso?",
+      "description": "Weydii kaaliyaha iibka talo af Soomaali ama Ingiriisi ah.",
+      "cta": "Weydii kaaliyaha"
+    }
   }
 }

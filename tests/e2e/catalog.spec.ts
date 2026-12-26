@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
 
+test('home page renders the hero, tiles and new arrivals', async ({ page }) => {
+  await page.goto('/en');
+  await expect(page.getByRole('region', { name: /highlights/i })).toBeVisible();
+  // The footer's "Stay connected" column reuses the same label (pre-existing Phase 0 design);
+  // scope to the first match, which is the hero's own CategoryTiles heading.
+  await expect(page.getByRole('heading', { name: /shop by category/i }).first()).toBeVisible();
+  await expect(page.locator('article').first()).toBeVisible();
+});
+
 test('category page renders products, facets and breadcrumbs', async ({ page }) => {
   await page.goto('/en/c/smartphones');
   await expect(page.getByRole('heading', { level: 1, name: 'Smartphones' })).toBeVisible();

@@ -321,5 +321,30 @@
       "COMPARE_MIXED_CATEGORY": "Products must be from the same category",
       "COMPARE_LIMIT": "You can compare up to 4 products"
     }
+  },
+  "home": {
+    "metaTitle": "Hurbad Hardware — Premium electronics in the Horn of Africa",
+    "metaDescription": "Phones, laptops, networking, CCTV and accessories with official warranty. Pay with EVC Plus, M-Pesa, Telebirr or card.",
+    "heroLabel": "Store highlights",
+    "slideLabel": "Slide {index} of {total}",
+    "previousSlide": "Previous slide",
+    "nextSlide": "Next slide",
+    "goToSlide": "Go to slide {index}",
+    "shopByCategory": "Shop by category",
+    "flashSales": "Flash sales",
+    "newArrivals": "New arrivals",
+    "featuredBrands": "Featured brands",
+    "recentlyViewed": "Recently viewed",
+    "trust": {
+      "warranty": "Official warranty on every product",
+      "payments": "Pay with EVC Plus, M-Pesa or Telebirr",
+      "delivery": "Delivery across five countries",
+      "support": "WhatsApp support every day"
+    },
+    "assistant": {
+      "title": "Not sure what to buy?",
+      "description": "Ask our shopping assistant for a recommendation in Somali or English.",
+      "cta": "Ask the assistant"
+    }
   }
 }

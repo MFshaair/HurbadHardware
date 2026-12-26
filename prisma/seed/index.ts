@@ -109,6 +109,18 @@ interface SettingFixture {
   key: string;
   value: unknown;
 }
+interface BannerFixture {
+  titleEn: string;
+  titleSo: string;
+  subtitleEn: string | null;
+  subtitleSo: string | null;
+  ctaLabelEn: string | null;
+  ctaLabelSo: string | null;
+  ctaHref: string | null;
+  imageKey: string;
+  mobileImageKey: string | null;
+  position: number;
+}
 interface UserFixture {
   email?: string;
   phone?: string;
@@ -358,6 +370,28 @@ async function seedContentAndSettings(): Promise<void> {
   }
 }
 
+/** `Banner` has no natural unique key (10 §2); dedupe on `imageKey` so reruns stay idempotent. */
+async function seedBanners(): Promise<void> {
+  for (const row of readFixture<BannerFixture[]>('banners.json')) {
+    const data = {
+      titleEn: row.titleEn,
+      titleSo: row.titleSo,
+      subtitleEn: row.subtitleEn,
+      subtitleSo: row.subtitleSo,
+      ctaLabelEn: row.ctaLabelEn,
+      ctaLabelSo: row.ctaLabelSo,
+      ctaHref: row.ctaHref,
+      imageKey: row.imageKey,
+      mobileImageKey: row.mobileImageKey,
+      position: row.position,
+      isActive: true,
+    };
+    const existing = await db.banner.findFirst({ where: { imageKey: row.imageKey } });
+    if (existing) await db.banner.update({ where: { id: existing.id }, data });
+    else await db.banner.create({ data });
+  }
+}
+
 export async function seedReference(): Promise<void> {
   await seedCountriesAndRates();
   await seedWarehousesAndZones();
@@ -366,6 +400,7 @@ export async function seedReference(): Promise<void> {
   await seedCategories();
   await seedBrands();
   await seedContentAndSettings();
+  await seedBanners();
 }
 
 // Products: one fixture file = one product aggregate.

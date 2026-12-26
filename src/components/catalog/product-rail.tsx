@@ -19,7 +19,9 @@ export function ProductRail({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="font-display text-xl font-semibold text-foreground">{title}</h2>
+        {title === '' ? null : (
+          <h2 className="font-display text-xl font-semibold text-foreground">{title}</h2>
+        )}
         {href === undefined || actionLabel === undefined ? null : (
           <Link
             href={href}

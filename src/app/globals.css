@@ -18,7 +18,8 @@
   /* brand */
   --color-primary: #ff7417;
   --color-primary-press: #d95f0e;
-  --color-primary-deep: #b84d05;
+  /* 10 §1: darkened from #b84d05 (Task 26) — on --color-primary-soft (#ffe8d6) this clears WCAG AA 4.5:1 (was 4.33:1). */
+  --color-primary-deep: #a84605;
   --color-primary-soft: #ffe8d6;
   --color-primary-tint: #fff4eb;
   --color-on-primary: #1a0c02;

@@ -1,0 +1,26 @@
+[
+  {
+    "titleEn": "New arrivals, official warranty",
+    "titleSo": "Alaab cusub, dammaanad rasmi ah",
+    "subtitleEn": "Phones, laptops and networking gear with nationwide delivery.",
+    "subtitleSo": "Taleefanno, laptopyo iyo qalab shabakadeed oo si guud loo gaarsiiyo.",
+    "ctaLabelEn": "Shop smartphones",
+    "ctaLabelSo": "Iibso taleefanno",
+    "ctaHref": "/c/smartphones",
+    "imageKey": "seed/banners/hero-smartphones.webp",
+    "mobileImageKey": "seed/banners/hero-smartphones-mobile.webp",
+    "position": 0
+  },
+  {
+    "titleEn": "Power your workspace",
+    "titleSo": "Awood u sii goobta shaqada",
+    "subtitleEn": "Laptops and accessories for business and gaming.",
+    "subtitleSo": "Laptopyo iyo qalab kale oo ganacsi iyo ciyaaro u habboon.",
+    "ctaLabelEn": "Shop laptops",
+    "ctaLabelSo": "Iibso laptopyo",
+    "ctaHref": "/c/laptops",
+    "imageKey": "seed/banners/hero-laptops.webp",
+    "mobileImageKey": null,
+    "position": 1
+  }
+]
