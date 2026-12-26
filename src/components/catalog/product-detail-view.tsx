@@ -57,7 +57,7 @@ export function ProductDetailView({
           {product.brand === null ? null : (
             <Link
               href={`/b/${product.brand.slug}`}
-              className="text-sm tracking-wide text-primary uppercase hover:underline"
+              className="text-sm tracking-wide text-primary-deep uppercase hover:underline dark:text-primary"
             >
               {product.brand.name}
             </Link>
@@ -123,7 +123,7 @@ export function ProductDetailView({
 
           <Link
             href={`/assistant?product=${encodeURIComponent(product.slug)}`}
-            className="text-sm font-medium text-primary underline"
+            className="text-sm font-medium text-primary-deep underline dark:text-primary"
           >
             {search('assistant')}
           </Link>

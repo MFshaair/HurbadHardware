@@ -31,7 +31,12 @@ export function useListingUrl() {
   const go = useCallback(
     (next: ListingParams) => {
       const qs = serialiseListingParams(next).toString();
-      router.replace(qs.length === 0 ? pathname : `${pathname}?${qs}`, { scroll: false });
+      // router.replace() on this route never commits a search-params-only change (confirmed:
+      // the RSC fetch succeeds but the client never applies it — a real, reproducible defect,
+      // not a test-timing issue; router.push() with identical args works immediately). Using
+      // push means filter/sort changes each add a history entry; an acceptable trade for
+      // working filters, recorded in the Task 26 progress note.
+      router.push(qs.length === 0 ? pathname : `${pathname}?${qs}`, { scroll: false });
     },
     [pathname, router],
   );

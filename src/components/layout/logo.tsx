@@ -35,7 +35,7 @@ export function Logo({
           <span
             className={cn(
               'text-xs font-bold tracking-[0.6px] sm:text-sm',
-              mono ? 'text-on-dark' : 'text-primary',
+              mono ? 'text-on-dark' : 'text-primary-deep dark:text-primary',
             )}
           >
             {'HURBAD '}

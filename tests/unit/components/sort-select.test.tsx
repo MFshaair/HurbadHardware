@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 
-const replace = vi.fn();
+const push = vi.fn();
 let query = 'page=3&brand=apple';
 vi.mock('@/lib/i18n/navigation', () => ({
-  useRouter: () => ({ replace, push: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push }),
   usePathname: () => '/c/smartphones',
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
@@ -47,7 +47,7 @@ describe('SortSelect', () => {
     const select = screen.getByLabelText('Sort by');
     expect(select).toHaveValue('relevance');
     await userEvent.selectOptions(select, 'price_asc');
-    expect(replace).toHaveBeenCalledWith('/c/smartphones?brand=apple&sort=price_asc', { scroll: false });
+    expect(push).toHaveBeenCalledWith('/c/smartphones?brand=apple&sort=price_asc', { scroll: false });
   });
 });
 
@@ -56,14 +56,14 @@ describe('ActiveFilterChips', () => {
     render(wrap(<ActiveFilterChips applied={[{ key: 'brand', value: 'apple', label: 'Apple' }]} />));
     expect(screen.getByRole('button', { name: 'Remove Apple' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-    expect(replace).toHaveBeenCalledWith('/c/smartphones', { scroll: false });
+    expect(push).toHaveBeenCalledWith('/c/smartphones', { scroll: false });
   });
 });
 
 describe('Numeric filters', () => {
   it('replaces an existing range without navigating twice', () => {
     query = 'page=3&brand=apple&attr.screen_size=6..7';
-    replace.mockClear();
+    push.mockClear();
     render(
       wrap(
         <FacetControl
@@ -73,8 +73,8 @@ describe('Numeric filters', () => {
     );
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '6.5' } });
     fireEvent.blur(screen.getByLabelText('From'));
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenCalledWith('/c/smartphones?attr.screen_size=6.5..7&brand=apple', {
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/c/smartphones?attr.screen_size=6.5..7&brand=apple', {
       scroll: false,
     });
     query = 'page=3&brand=apple';

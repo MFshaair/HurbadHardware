@@ -54,7 +54,10 @@ export default async function SearchPage({ params, searchParams }: Props) {
                   </li>
                 ))}
               </ul>
-              <Link href="/assistant" className="text-sm font-medium text-primary underline">
+              <Link
+                href="/assistant"
+                className="text-sm font-medium text-primary-deep underline dark:text-primary"
+              >
                 {t('assistant')}
               </Link>
             </div>
@@ -98,7 +101,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
                   suggestion: () => (
                     <Link
                       href={`/search?q=${encodeURIComponent(suggestion)}`}
-                      className="font-medium text-primary underline"
+                      className="font-medium text-primary-deep underline dark:text-primary"
                     >
                       {suggestion}
                     </Link>

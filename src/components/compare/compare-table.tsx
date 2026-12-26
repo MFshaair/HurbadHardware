@@ -38,27 +38,31 @@ export function CompareTable({ data, headerSlot }: { data: CompareDTO; headerSlo
             </tr>
           </thead>
           <tbody>
-            {data.rows.map((row) => (
-              <tr
-                key={row.key}
-                className={cn(
-                  'border-t border-hairline dark:border-hairline-dark',
-                  onlyDifferences && row.allEqual && 'opacity-40',
-                )}
-              >
-                <th
-                  scope="row"
-                  className="sticky start-0 z-10 bg-background py-2 pe-3 text-start font-normal text-ink-2 dark:text-on-dark-2"
-                >
-                  {label(row.key, row.label)}
-                </th>
-                {row.values.map((value, i) => (
-                  <td key={i} className="py-2 pe-4 text-foreground">
-                    {cell(row.key, value)}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {data.rows.map((row) => {
+              // Dim (never fade to a failing contrast) rows that don't differ when highlighting is on.
+              const dim = onlyDifferences && row.allEqual;
+              return (
+                <tr key={row.key} className="border-t border-hairline dark:border-hairline-dark">
+                  <th
+                    scope="row"
+                    className={cn(
+                      'sticky start-0 z-10 bg-background py-2 pe-3 text-start font-normal',
+                      dim ? 'text-ink-3 dark:text-on-dark-3' : 'text-ink-2 dark:text-on-dark-2',
+                    )}
+                  >
+                    {label(row.key, row.label)}
+                  </th>
+                  {row.values.map((value, i) => (
+                    <td
+                      key={i}
+                      className={cn('py-2 pe-4', dim ? 'text-ink-3 dark:text-on-dark-3' : 'text-foreground')}
+                    >
+                      {cell(row.key, value)}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
