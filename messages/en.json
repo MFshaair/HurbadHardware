@@ -16,10 +16,6 @@
     "language": "Language",
     "currency": "Currency",
     "country": "Country",
-    "theme": "Theme",
-    "themeLight": "Light",
-    "themeDark": "Dark",
-    "themeSystem": "System",
     "whatsappHelp": "Chat with us on WhatsApp",
     "somethingWentWrong": "Something went wrong",
     "errorHelp": "Please try again. If the problem continues, message us on WhatsApp.",
@@ -34,7 +30,13 @@
     "weAccept": "We accept",
     "backHome": "Back to the shop",
     "errorCode": "Error {code}",
-    "popularCategories": "Popular categories"
+    "popularCategories": "Popular categories",
+    "theme": {
+      "label": "Theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "nav": {
     "home": "Home",

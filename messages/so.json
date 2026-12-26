@@ -16,10 +16,6 @@
     "language": "Luuqadda",
     "currency": "Lacagta",
     "country": "Dalka",
-    "theme": "Muuqaalka",
-    "themeLight": "Iftiin",
-    "themeDark": "Madow",
-    "themeSystem": "Sida nidaamka",
     "whatsappHelp": "WhatsApp nagala soo xiriir",
     "somethingWentWrong": "Wax baa qaldamay",
     "errorHelp": "Fadlan isku day mar kale. Haddii ay sii socoto, WhatsApp noogu soo dir fariin.",
@@ -34,7 +30,13 @@
     "weAccept": "Waxaan aqbalnaa",
     "backHome": "Ku noqo dukaanka",
     "errorCode": "Khalad {code}",
-    "popularCategories": "Qaybaha caanka ah"
+    "popularCategories": "Qaybaha caanka ah",
+    "theme": {
+      "label": "Muuqaalka",
+      "system": "Sida nidaamka",
+      "light": "Iftiin",
+      "dark": "Madow"
+    }
   },
   "nav": {
     "home": "Bogga hore",

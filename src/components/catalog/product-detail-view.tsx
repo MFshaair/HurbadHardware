@@ -71,7 +71,9 @@ export function ProductDetailView({
                 {formatMoney(variant.price.price)}
               </span>
               {variant.price.compareAt === null ? null : (
-                <s className="text-base text-ink-3">{formatMoney(variant.price.compareAt)}</s>
+                <s className="text-base text-ink-3 dark:text-on-dark-3">
+                  {formatMoney(variant.price.compareAt)}
+                </s>
               )}
               {variant.price.price.currency === 'USD' ? null : (
                 <span className="text-sm text-ink-2 dark:text-on-dark-2">
@@ -129,7 +131,7 @@ export function ProductDetailView({
           <p className="text-sm text-ink-2 dark:text-on-dark-2">
             {t('warrantyMonths', { months: product.warrantyMonths })}
           </p>
-          <p className="font-mono text-xs text-ink-3">{variant.sku}</p>
+          <p className="font-mono text-xs text-ink-3 dark:text-on-dark-3">{variant.sku}</p>
           {keySpecSlot}
         </div>
       </div>

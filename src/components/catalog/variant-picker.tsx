@@ -91,7 +91,7 @@ export function VariantPicker({
                     'min-h-11 rounded-md border px-3 py-2 text-sm transition-colors',
                     isSelected
                       ? 'border-primary bg-primary text-on-primary'
-                      : 'border-hairline bg-card text-ink hover:border-primary dark:border-hairline-dark',
+                      : 'border-hairline bg-card text-ink hover:border-primary dark:border-hairline-dark dark:text-on-dark',
                     unavailable && 'cursor-not-allowed border-dashed text-ink-3 line-through opacity-60',
                     target?.availability === 'OUT_OF_STOCK' && !unavailable && 'text-ink-3',
                   )}

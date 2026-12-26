@@ -29,7 +29,7 @@ export function QuantityStepper({
         onClick={() => {
           onChange(clamp(value - 1));
         }}
-        className="flex size-11 items-center justify-center text-ink disabled:text-ink-3"
+        className="flex size-11 items-center justify-center text-ink disabled:text-ink-3 dark:text-on-dark dark:disabled:text-on-dark-3"
       >
         <Minus className="size-4" aria-hidden />
       </button>
@@ -45,7 +45,7 @@ export function QuantityStepper({
         onChange={(e) => {
           onChange(clamp(Number.parseInt(e.target.value, 10) || min));
         }}
-        className="h-11 w-12 border-0 bg-transparent text-center text-sm text-ink outline-none"
+        className="h-11 w-12 border-0 bg-transparent text-center text-sm text-ink outline-none dark:text-on-dark"
       />
       <button
         type="button"
@@ -54,7 +54,7 @@ export function QuantityStepper({
         onClick={() => {
           onChange(clamp(value + 1));
         }}
-        className="flex size-11 items-center justify-center text-ink disabled:text-ink-3"
+        className="flex size-11 items-center justify-center text-ink disabled:text-ink-3 dark:text-on-dark dark:disabled:text-on-dark-3"
       >
         <Plus className="size-4" aria-hidden />
       </button>
