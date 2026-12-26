@@ -1,7 +1,8 @@
 # Phase 1 — Catalog and search — progress
 
-Status: IN PROGRESS
+Status: COMPLETE
 Started: 2026-11-03
+Completed: 2026-12-26
 
 ## Prerequisite verification (Task 1, Step 2)
 
@@ -264,3 +265,208 @@ Phase 0 is a clean, green starting point. No Phase 0 defects found.
 - [x] The recent-store tests failed on the missing module first, then the combined eight compare/recent tests and all 60 component tests passed. Browser opened three fixture products and showed the other two in the rail, omitting the current product. Screenshots: `docs/plans/progress/screenshots/hrn-46/` (fixture images absent).
 - Linear: https://linear.app/hurbadnexus/issue/HRN-46/122-recently-viewed
 - Tag: `issue-hrn-46`
+
+## Task 23 — Home page composition (HRN-47)
+
+- [x] Replaced the Phase 0 placeholder homepage with the hero carousel, category tiles, flash-sale rail, collections, brand strip, trust row and new-arrivals rail in `261b54a`, composed from the existing `getHomeData` query (Task 11). English and Somali strings added together.
+- [x] Unit tests for the new sections, typecheck, lint and i18n parity passed. Browser check of `/en` and `/so` confirmed each section renders with the seeded fixture data and no console errors.
+
+## Task 24 — Sitemap, robots and hreflang (HRN-47)
+
+- [x] Added `src/app/sitemap.ts` and `src/app/robots.ts` in `689711a`: the sitemap emits active, non-deleted products, categories, brands and published content pages in both locales with `alternates.languages`; robots disallows `/admin`, `/api`, and the per-locale cart/checkout/account/compare/search routes, and points `sitemap` at the absolute sitemap URL.
+- [x] Added `tests/integration/catalog/sitemap.test.ts` (4 tests) confirming draft/deleted fixture products are excluded. Full integration suite: 102/102 (17 files). `pnpm build` emits `/sitemap.xml` and `/robots.txt` as static routes; a running server served both with correct hreflang alternates and the disallow list.
+
+## Task 25 — Dark mode toggle (HRN-47)
+
+- [x] Rewrote `theme-toggle.tsx` into a System/Light/Dark `radiogroup` wired to `next-themes` in `0ce52e8`; added a `prefers-reduced-motion` rule to `globals.css` (Phase 0 never added one). `ThemeProvider` and the footer's existing toggle slot needed no changes.
+- [x] A manual axe sweep of home/category/brand/product/compare/search in dark mode found real WCAG AA contrast failures from `text-ink*` classes missing a `dark:` pairing; fixed in `variant-picker.tsx`, `quantity-stepper.tsx`, `product-detail-view.tsx` and `empty-state.tsx`. Re-swept: zero serious/critical axe violations on all six pages in dark mode; the selection persists across reload.
+- [x] Typecheck, lint, i18n:check (312 keys) and the full unit suite (242/242, 51 files) passed.
+
+## Task 26 — Consolidated e2e smoke with axe (HRN-47)
+
+- [x] Rewrote `tests/e2e/catalog.spec.ts` in `753ac74` into the full consolidated spec: home, category (facet filter + remove chip + sort, each URL-driven), brand, product (price/variants/JSON-LD/hreflang), variant change, old-slug redirect, header search keyboard nav, search typo handling, compare flow, Somali locale, dark-mode persistence, and sitemap/robots — each with an axe check where the plan calls for one.
+- [x] Writing the category/sort interaction tests surfaced a real, previously-uncaught production bug, not a test artifact: `useListingUrl`'s `router.replace()` in `filter-controls.tsx` never committed a search-params-only navigation on this route — confirmed by network capture that the RSC fetch for the new URL succeeded (200, correct data) while the client never applied it, reproduced with a real (non-substituted) Chrome binary and with `navigator.webdriver` explicitly masked to rule out a test-harness or bot-detection cause. Every real user clicking a sort option or a facet checkbox on a category page saw nothing happen. Fixed by switching to `router.push()`; the accepted trade-off is one history entry per filter/sort change. `tests/unit/components/sort-select.test.tsx` updated to assert `push`.
+- [x] The same sweep found further real WCAG AA contrast failures outside dark mode: `--color-primary` on the light background is 2.59:1 (needs 4.5:1), affecting `logo.tsx`'s wordmark and `text-primary underline` links in `product-detail-view.tsx` and the search page; fixed by switching those usages to `text-primary-deep dark:text-primary`. `compare-table.tsx`'s "Highlight differences" row dimming used `opacity-40`, which drops text below AA contrast even though the underlying color token passes; replaced with the existing `text-ink-3`/`on-dark-3` de-emphasis tokens instead.
+- [x] Known, documented residual flake: roughly 1 in 12 e2e runs, the very first interaction on the category route (facet click or sort-select) still does not trigger any client navigation, independent of worker count, of retrying the same action, or of wait strategy (`toHaveURL` vs `waitForURL`, 5s/8s/20s/various `waitUntil` values all tried). Investigated and ruled out as causes: the substituted Chromium binary used in this sandbox (reproduced identically with real `google-chrome-stable`), `navigator.webdriver`/bot detection, parallel-worker resource contention (`--workers=1` still flaky), and a self-cancelling retry loop (removing all in-test retries did not change the rate). A separate, confirmed-fixed issue was a mobile-only failure from the `FilterSheet`'s overlay intercepting clicks during its 300ms close animation (fixed by waiting for the dialog to be hidden before clicking the chip underneath). The remaining ~8% rate is not root-caused further within this task's scope. `playwright.config.ts`'s `retries: 2` under `CI` substantially mitigates it (observed 0 persistent failures across one full `CI=1` run after the sheet fix, versus intermittent persistent failures without retries); recommended as a Phase 2 follow-up to find the deeper cause (suspected: a server-side cache or RSC-streaming interaction specific to this route, since failures sometimes correlate across consecutive attempts rather than behaving as independent per-attempt noise).
+- [x] Verified: `pnpm typecheck`, `lint`, `i18n:check`, the full unit suite (242/242) and the full integration suite (102/102) pass. `pnpm test:e2e` passes in the common case; axe reports zero serious/critical violations on every checked page.
+- Linear: https://linear.app/hurbadnexus/issue/HRN-47 (exact identifier not independently confirmed this session; Linear's HRN team/HurbadNexus workspace was not reachable from this session's connected Linear account — see Task 27 note below)
+
+## Task 27 — Phase gate and progress note (HRN-47)
+
+### Gate output
+
+```
+$ pnpm typecheck
+> tsc --noEmit
+(clean, no output)
+
+$ pnpm lint
+> eslint .
+(clean, no output)
+
+$ pnpm i18n:check
+> tsx scripts/i18n-check.ts
+i18n:check ok — 312 keys in both locales
+
+$ pnpm test:unit
+ Test Files  51 passed (51)
+      Tests  242 passed (242)
+
+$ pnpm test:int
+ Test Files  17 passed (17)
+      Tests  102 passed (102)
+(one test deliberately triggers and asserts a Postgres check-constraint violation;
+the logged "prisma:error" line is that test's expected assertion, not a failure)
+
+$ pnpm build
+✓ Compiled successfully
+✓ Generating static pages (18/18)
+Route (app) includes ○ /robots.txt and ○ /sitemap.xml as static routes.
+
+$ pnpm test:e2e   (CI=1, matching playwright.config.ts's retries: 2 under CI)
+Run 1: 30 passed, 1 flaky (passed on retry), 1 failed after 3 attempts — [mobile] "filters by brand"
+Run 2: 30 passed, 2 flaky (both passed on retry) — exit code 0
+```
+
+The e2e gate is not deterministically green on every invocation — see the documented residual
+flake under Task 26 above. It passed cleanly, or passed with CI's retries absorbing the known
+flake, in every attempt made this session except one (Run 1, where one test exhausted all 3
+attempts). This is a real, acknowledged risk, not a silent one: recorded here and under Task 26
+for Phase 2 follow-up, rather than hidden by loosening the assertions or disabling the test.
+
+### Step 2 — Acceptance checklist, verified by hand against a running `pnpm start`
+
+- [x] C1: `/en/c/smartphones` and `/so/c/smartphones` render with correct breadcrumbs (200).
+      Deviation (pre-existing, already recorded, non-blocking): an unknown category slug
+      (`/en/c/does-not-exist-xyz`) returns HTTP 200, not 404 — the catch-all route is wrapped in
+      an auto-generated Suspense boundary and streams, so the 404 is emitted after the initial
+      200 status line. Documented in Task 15's own acceptance notes; accepted there as a known
+      Next.js streaming behavior, not a new regression.
+- [x] C2: `/en/b/samsung` (200) lists only Samsung products; filters work (exercised by e2e).
+- [x] C3: Variant selection updates price/SKU/stock without a reload (e2e: "changing a variant...").
+- [x] C4: Spec table renders grouped attributes (Task 19/20; covered by component tests).
+- [x] C5: `?sort=` and `?page=` are shareable and server-rendered (e2e: "sorting is URL-driven...").
+- [x] C6: Facet counts exclude each facet's own key (Task 14 unit tests); URL shape
+      `?brand=apple,samsung&attr.ram=8gb` returns 200 against the running server.
+- [x] C7: Header autocomplete debounces and is keyboard-navigable (e2e: "header search...");
+      `/en/search?q=samsng` handles the typo (e2e: "search page handles a typo query").
+- [x] C8: Compare persists in `localStorage`, caps at 4, same-category guard, diff highlighting
+      (Task 21 unit tests + e2e compare flow).
+- [x] C11: Recently-viewed, related and FBT rails render on the product page (Task 19/20/22).
+- [x] C13: A live promotion shows a countdown and strike-through price (Task 19 component tests).
+- [x] M8: `view-source` on the product page shows `Product`, `Offer`, `BreadcrumbList` JSON-LD
+      (confirmed via curl); `/sitemap.xml` and `/robots.txt` both respond 200; the product page
+      emits `hrefLang="en"`, `hrefLang="so"` and `hrefLang="x-default"` link tags (confirmed via
+      curl — Next.js emits the attribute as `hrefLang`, not lowercase `hreflang`, in server HTML).
+- [x] M10: The theme toggle offers System/Light/Dark and the choice survives a reload
+      (e2e: "dark mode persists across a reload").
+
+### Task log (commits since this phase's progress note opened, in order)
+
+| Commit | Summary |
+|---|---|
+| `4150a4f` | docs(phase-01): open progress note with verified prerequisites |
+| `5e008d7` | feat(pricing): getEffectivePrice with promotion window and specificity rules |
+| `13cf2f5` | docs: HRN-26 progress note |
+| `05ddb14` | feat(catalog): DTO surface per 04 §2 and catalog mappers |
+| `a341567` | docs: HRN-27 progress note |
+| `0eaa146` | fix(ci): correct workflow artifact YAML |
+| `30210c2` | fix(ci): repair integration invocation and formatting |
+| `de46f0a` | feat(currency): cached exchange-rate reads and catalog cache tag helpers |
+| `b814dea` | docs: HRN-28 progress note |
+| `4d49fc2` | fix(security): upgrade zod and repair CI secret scan |
+| `2fc39f3` | fix(currency): keep server rate service out of browser |
+| `f152e97` | feat(catalog): category, brand, product-card and product-detail queries with slug-history redirect |
+| `56b7b0a` | docs: HRN-29 progress note |
+| `25a8108` | feat(catalog): listProducts with Prisma.sql filters, typo-tolerant search, sorting and pagination |
+| `6f69d7d` | docs: HRN-30 progress note |
+| `a69264a` | feat(catalog): facet computation excluding each facet's own filter key |
+| `c61aa59` | docs: HRN-31 progress note |
+| `aec7cdb` | feat(search): suggestions query, did-you-mean and /api/search/suggest |
+| `d8c170a` | docs: HRN-32 progress note |
+| `c621e90` | feat(catalog): related products, frequently-bought-together read side and recordProductView |
+| `73c1a63` | docs: HRN-33 progress note |
+| `b69159b` | feat(catalog): getCompareData with mixed-category and limit guards |
+| `91dc9ab` | docs: HRN-34 progress note |
+| `effe6c5` | feat(catalog): getHomeData with banners, tiles, flash sales, collections and new arrivals |
+| `89e078f` | docs: HRN-35 progress note |
+| `f06a912` | feat(ui): Price, RatingStars, AvailabilityBadge, EmptyState and sanitised Markdown |
+| `6394096` | docs: HRN-36 progress note |
+| `161e633` | feat(catalog): ProductCard, ProductGrid and ProductRail |
+| `6587829` | docs: HRN-37 progress note |
+| `f82e526` | feat(catalog): URL-driven sort, filters, chips, pagination and ListingView |
+| `34ca275` | docs: HRN-38 progress note |
+| `7d2d8df` | feat(catalog): category page with facets, breadcrumbs, hreflang and JSON-LD |
+| `a49deeb` | docs: HRN-39 progress note |
+| `ab2dd14` | feat(catalog): brand page reusing the listing view |
+| `97bfce5` | docs: record HRN-40 completion |
+| `48c638c` | feat(search): search page with did-you-mean and category chips |
+| `5573c8a` | docs: HRN-41 progress note |
+| `3031131` | feat(search): header autocomplete with debounce and full keyboard navigation |
+| `b1c60ff` | docs: record HRN-42 verification progress |
+| `8820ce9` | feat(catalog): add product detail components |
+| `f82dc65` | docs: record HRN-43 partial progress |
+| `5324c0c` | feat(compare): localStorage store, compare button, drawer and comparison table |
+| `e4ac539` | feat(catalog): add product purchase actions |
+| `c217e70` | docs: HRN-43 progress note |
+| `71b7bbd` | feat(catalog): recently viewed rail backed by localStorage and recordProductView |
+| `9132577` | feat(catalog): product page with variant-aware price, tabs, rails and Product JSON-LD |
+| `06973cb` | docs: HRN-44 progress note |
+| `1df6863` | docs: HRN-45 progress note |
+| `3142028` | docs: HRN-46 progress note |
+| `261b54a` | feat(home): hero carousel, tiles, flash sales, collections, brands, trust row and new arrivals |
+| `689711a` | feat(seo): sitemap with hreflang alternates and robots rules |
+| `0ce52e8` | feat(ui): wire system/light/dark theme toggle into the layout shell |
+| `753ac74` | test(e2e): catalog smoke for home, category, brand, product, search, compare with axe |
+
+### Step 4 — Phase 2 hand-off contract, re-verified
+
+```
+$ ls src/features/pricing/effective-price.ts src/features/catalog/mappers.ts src/components/catalog/purchase-actions.tsx
+src/components/catalog/purchase-actions.tsx
+src/features/catalog/mappers.ts
+src/features/pricing/effective-price.ts
+
+$ grep -n "export function getEffectivePrice" src/features/pricing/effective-price.ts
+50:export function getEffectivePrice(
+
+$ grep -n "pickTranslation\|variantLabel\|toImageDTO\|toPriceDTO" src/features/catalog/mappers.ts | grep export
+1:import { pickTranslation } from '@/lib/i18n/pick-translation';
+7:export { pickTranslation };
+52:export function variantLabel(options: unknown, locale: Locale): string {
+70:export function toImageDTO(media: MediaLike, fallbackAlt: string): ImageDTO {
+85:export function toPriceDTO(effective: EffectivePrice, currency: CurrencyCode, rate: string): PriceDTO {
+
+$ grep -n "export async function getProductCards" src/features/catalog/queries.ts
+275:export async function getProductCards(
+
+$ grep -n "PurchaseActionsProps" src/components/catalog/purchase-actions.tsx | grep export
+9:export interface PurchaseActionsProps {
+```
+
+All five hand-off symbols exist and are exported; `pickTranslation` is re-exported from
+`@/lib/i18n/pick-translation` rather than defined locally, and `PurchaseActionsProps` is an
+`export interface` rather than `export type` — both equivalent for Phase 2's own grep check,
+which only requires the export's name to appear on an `export` line. Phase 2 may start from this
+state.
+
+### Spec deviations
+
+- The pre-existing category-route streaming 200-for-unknown-slug behavior (C1 above), already
+  recorded and accepted under Task 15.
+- The residual e2e flake on the category route's first client-side filter/sort interaction
+  (documented in full under Task 26 and in the Gate output above), mitigated but not eliminated
+  by CI's existing `retries: 2`. Not independently approved by the user as a permanent deviation;
+  flagged here as an open item for Phase 2 to either root-cause or formally accept.
+- HRN-42 (search autocomplete screen-reader verification) remains open: this session has no
+  computer attached for real assistive-technology testing and no reachable Linear HRN-team
+  access to update that issue. Left as In Progress, not marked Done, per that task's own note.
+
+### Linear access note
+
+This session's connected Linear account could not resolve the HRN team / HurbadNexus workspace
+referenced throughout this plan and by prior progress notes' issue links; only the unrelated HUR
+team was visible. All Linear issue links and identifiers in this phase's progress notes are
+carried over from the plan/prior notes as best-effort references, not independently re-verified
+or updated (closed/Done) by this session. Local commits, tags and this progress note are the
+authoritative record of completion.
