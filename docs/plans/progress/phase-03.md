@@ -637,7 +637,75 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 23–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 23–28 need a running dev server
+## Task 23 — Checkout shell: layout, page, CheckoutStepper, OrderSummary, ContactStep (HRN-96) — DONE
+
+`src/app/[locale]/(checkout)/{layout.tsx,checkout/{page,loading}.tsx}`,
+`src/components/checkout/{CheckoutStepper,OrderSummary,ContactStep,CheckoutView}.tsx`,
+`tests/unit/components/checkout/{checkout-stepper,contact-step}.test.tsx` (6/6),
+`tests/setup/jsdom.ts` (added a `ResizeObserver` polyfill — jsdom has none, and several Radix
+primitives need one; first component test to hit it). Full gate green, `pnpm build` confirms
+`/[locale]/checkout` compiles (21.1 kB route, 299 kB first load). Committed `61dc9cd`, merged
+twice against Phase 4 sibling pushes (one touched `orders/actions.ts`/`schemas.ts`/`index.ts` —
+same files Task 20 built, merged clean, re-verified), pushed.
+
+Deviations (all from cross-checking real component APIs the plan's literal code didn't match):
+- **No `getRequestContext()` helper exists, and the established convention is different.**
+  Checked every existing RSC page first (`(shop)/page.tsx`, `(shop)/compare/page.tsx`, etc.) —
+  they all call `resolveRequestContext()` from `@/lib/action-context` directly, no-arg, no
+  wrapper. Did the same in the checkout page instead of adding the plan's proposed
+  `getRequestContext()` to `src/lib/action.ts`.
+- **`PhoneInput`'s real API is nothing like the plan's assumption.** The plan imports
+  `PhoneInput` from `@/components/PhoneInput` with `{id, value, onChange(v: string), error}`.
+  The real component lives at `@/components/forms/phone-input.tsx` (confirmed against its only
+  existing consumer, `phone-otp-form.tsx`) and has `{label, defaultCountry, onChange(v:
+  {e164: string|null; valid: boolean}), hint?, error?, name?}` — it renders its own
+  `<label htmlFor>` internally (no separate `id`/external label needed), has no controlled
+  `value` prop (it tracks displayed digits itself and only ever reports a fully-validated E.164
+  string or `null`), and its own error paragraph already carries `role="alert"`. Rewrote
+  `ContactStep` to match: dropped the external label/id for phone, call
+  `form.setValue('phone', e164 ?? '', {shouldValidate: true})` from `onChange`, and stopped
+  forwarding `form.formState.errors.phone` into `PhoneInput`'s `error` prop — forwarding it
+  created a second `role="alert"` region whenever a server-side field error also set
+  `serverError`, breaking the single-`getByRole('alert')` assertion the plan's own test makes.
+  Documented the real component's "no raw invalid string survives to submission" behaviour in a
+  comment, and adapted the plan's third `ContactStep` test accordingly: it typed an
+  intentionally-too-short number that real `PhoneInput` can't carry through as anything but
+  empty, which `.min(6)` then blocks client-side before the mocked server is ever called — typed
+  a fully valid number instead and had the server mock itself reject it (the scenario this
+  component can actually produce, and the one the test's own "shows the **server** error" title
+  describes).
+- **`Price` is an `async` Server Component** (`next-intl/server`'s `getTranslations`, confirmed
+  by reading it) and cannot be imported into a `'use client'` file at all. The established
+  pattern for client components displaying money (`cart/cart-summary.tsx`, confirmed) is the
+  plain synchronous `formatMoney()` from `@/lib/money`. Rewrote `OrderSummary` to use it
+  throughout instead of `<Price>`.
+- Email field: an untouched optional `<input>` registered via plain `form.register('email')`
+  submits `''`, which fails `saveCheckoutContactSchema`'s `.pipe(z.email()).optional()` (optional
+  only waives `undefined`, not an empty string) and silently blocked every submission with no
+  field correctly wired to and from the form (no changes to the schema, which is shared with the
+  server). Fixed with `register('email', {setValueAs: (v) => (v === '' ? undefined : v)})`.
+- Lint: the `·` separator between variant label and quantity is a bare `JSXText` node, which the
+  storefront-text rule flags same as any other literal copy. Followed the exact existing
+  decorative-punctuation pattern (`<span aria-hidden>{'—'}</span>` in `filter-controls.tsx`,
+  `pagination.tsx`, etc.) — wrapped it as `<span aria-hidden>{'·'}</span>` instead of a bare
+  character, no new message key needed since it conveys no language-specific meaning.
+- `env.SUPPORT_WHATSAPP_E164` is a required, validated field (not optional) — dropped the plan's
+  defensive `?? ''` and the conditional around the WhatsApp link.
+- **Coordination item from the supervisor, done as its own commit (`081056b`)**: wired Phase 4's
+  new `reverseForOrder(orderId, tx)` from `@/features/loyalty` into `transition()`'s CANCELLED
+  branch (replacing the inline single-REVERSAL-row insert, which only reversed redeemed points,
+  never earned ones) and into REFUNDED (which had no loyalty reversal at all before). Both calls
+  are unconditional — `reverseForOrder` is already idempotent and a no-op when the order earned
+  or redeemed nothing. Verified against `tests/integration/orders/{actions,create-order}.test.ts`
+  and `tests/integration/payments/refunds.test.ts`, all green, plus the full gate.
+- **Standing-instruction change from the supervisor**: no longer calling Linear's `UpdateIssue`
+  directly from this session — reporting issue IDs and statuses to the supervisor instead, who
+  updates Linear from their own session. This task (HRN-96) and everything from here on is
+  reported that way rather than moved via this session's own tool call.
+
+## Remaining tasks
+
+Tasks 24–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 24–28 need a running dev server
 for full manual verification in addition to `pnpm test:int`/`pnpm typecheck`/`pnpm build`.
-Continuing per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 23
-(checkout shell — layout, page, CheckoutStepper, OrderSummary, ContactStep).
+Continuing per the supervisor's standing instruction to take the recommended option at routine
+decision points and keep going. Next: Task 24 (DeliveryStep, AddressForm, PickupPicker).
