@@ -10,7 +10,9 @@ import { logger } from '@/lib/logger';
 import { inngest } from '@/lib/inngest/client';
 import { notificationRequestedSchema, type NotificationRequestedData } from '@/lib/inngest/events';
 import { AppError } from '@/lib/errors';
-import { getMessageChannel } from '@/lib/providers';
+import { getMessageChannel, storage } from '@/lib/providers';
+import { getOrderByNumber } from '@/features/orders/service';
+import { renderInvoicePdf } from '@/features/orders/invoice';
 import { EMAIL_EXCLUDED, EMAIL_ONLY, TEMPLATES } from './templates';
 
 export type RequestNotificationInput = NotificationRequestedData;
@@ -164,9 +166,10 @@ export function buildChannelChain(
  * Renders and sends one notification through the channel chain of 06 §2 and records exactly one
  * NotificationLog row keyed by dedupeKey. Safe to call twice: the unique dedupeKey short-circuits.
  *
- * Invoice-PDF attachment (06 §2's paid ORDER_CONFIRMED email) is deferred: Phase 3 Task 28
- * (`src/features/orders/invoice.tsx`, `renderInvoicePdf`) has not landed yet in this branch, so
- * there is nothing to import. Wire it in once that task ships.
+ * Invoice-PDF attachment (06 §2's paid ORDER_CONFIRMED email) only fires when `input.orderId` is
+ * set — the `orders-post-payment` job's ORDER_CONFIRMED push carries it; the synchronous one
+ * inside orders/service.ts's `transition()` does not (flagged to the sibling/supervisor as a
+ * one-line follow-up, not changed here since that file is their active Phase 3 scope).
  */
 export async function dispatch(
   input: DispatchInput,
@@ -226,6 +229,10 @@ export async function dispatch(
 
   for (const channel of chain) {
     const to = addressFor(channel, recipient);
+    const attachments =
+      channel === 'EMAIL' && input.templateKey === 'ORDER_CONFIRMED' && input.orderId
+        ? await invoiceAttachment(input.orderId).then((a) => (a ? [a] : undefined))
+        : undefined;
     const result = await getMessageChannel(channel).send({
       to,
       locale,
@@ -233,6 +240,7 @@ export async function dispatch(
       vars: input.vars,
       dedupeKey: input.dedupeKey,
       channel,
+      ...(attachments ? { attachments } : {}),
     });
     if (result.status === 'SENT') {
       await upsert({
@@ -270,4 +278,53 @@ export async function dispatch(
 
 function addressFor(channel: NotificationChannel, recipient: Pick<Recipient, 'phone' | 'email'>): string {
   return (channel === 'EMAIL' ? recipient.email : recipient.phone) ?? '';
+}
+
+/**
+ * 06 §2: the paid ORDER_CONFIRMED email gets the order's invoice PDF attached. Reuses the same
+ * cache-or-render logic as GET /api/invoices/[orderId] (Phase 3 Task 28): a paid order's PDF is
+ * cached under Order.invoiceKey and re-served from storage; an unpaid order has nothing to attach.
+ */
+async function invoiceAttachment(orderId: string): Promise<{ filename: string; content: Buffer } | null> {
+  const head = await db.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, orderNumber: true, invoiceKey: true, paidAt: true, locale: true },
+  });
+  if (!head?.paidAt) return null;
+  const filename = `${head.orderNumber}.pdf`;
+  const key = `invoices/${filename}`;
+
+  if (head.invoiceKey !== null) {
+    try {
+      return { filename, content: await storage.get(head.invoiceKey) };
+    } catch (e) {
+      logger.warn('cached invoice missing for email attachment, re-rendering', {
+        orderId,
+        key: head.invoiceKey,
+        err: e,
+      });
+    }
+  }
+
+  const aggregate = await getOrderByNumber(head.orderNumber);
+  if (!aggregate) return null;
+  const rows = await db.setting.findMany({
+    where: { key: { in: ['store.name', 'store.supportWhatsapp', 'store.supportEmail'] } },
+  });
+  const setting = (k: string, fallback: string): string => {
+    const value = rows.find((r) => r.key === k)?.value;
+    return typeof value === 'string' ? value : fallback;
+  };
+  const content = await renderInvoicePdf({
+    order: aggregate,
+    store: {
+      name: setting('store.name', 'Hurbad Hardware'),
+      whatsapp: setting('store.supportWhatsapp', ''),
+      email: setting('store.supportEmail', ''),
+    },
+    locale: aggregate.locale,
+  });
+  await storage.put(key, content, 'application/pdf');
+  await db.order.update({ where: { id: head.id }, data: { invoiceKey: key } });
+  return { filename, content };
 }
