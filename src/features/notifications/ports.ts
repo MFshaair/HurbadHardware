@@ -8,6 +8,7 @@ export interface OutboundMessage {
   locale: Locale;
   vars: Record<string, string | number>;
   dedupeKey?: string;
+  attachments?: { filename: string; content: Buffer }[];
 }
 
 export interface SendResult {

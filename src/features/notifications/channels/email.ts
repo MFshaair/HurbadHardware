@@ -1,0 +1,40 @@
+import * as React from 'react';
+import { Resend } from 'resend';
+import type { NotificationChannel } from '@prisma/client';
+import { env } from '@/lib/env';
+import type { MessageChannel, OutboundMessage, SendResult } from '../ports';
+import { TEMPLATES } from '../templates';
+
+let client: Resend | null = null;
+function resend(): Resend {
+  client ??= new Resend(env.RESEND_API_KEY);
+  return client;
+}
+
+export class ResendEmailChannel implements MessageChannel {
+  readonly channel: NotificationChannel = 'EMAIL';
+
+  async send(msg: OutboundMessage): Promise<SendResult> {
+    const def = TEMPLATES[msg.templateKey].email;
+    if (!def) return { status: 'FAILED', error: 'NO_EMAIL_TEMPLATE', retryable: false };
+    try {
+      const { data, error } = await resend().emails.send({
+        from: env.EMAIL_FROM,
+        to: msg.to,
+        subject: def.subject(msg.vars, msg.locale),
+        react: React.createElement(def.component, { ...msg.vars, locale: msg.locale }),
+        headers: { 'X-Entity-Ref-ID': msg.dedupeKey },
+        ...(msg.attachments?.length ? { attachments: msg.attachments } : {}),
+      });
+      if (error) return { status: 'FAILED', error: error.message, retryable: true };
+      return { status: 'SENT', providerMessageId: data.id };
+    } catch (err) {
+      return { status: 'FAILED', error: err instanceof Error ? err.message : String(err), retryable: true };
+    }
+  }
+}
+
+/** Plain-text email with no React template (operational mails: exports, deletion confirmations). */
+export async function sendPlainEmail(to: string, subject: string, text: string): Promise<void> {
+  await resend().emails.send({ from: env.EMAIL_FROM, to, subject, text });
+}
