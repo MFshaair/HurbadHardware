@@ -256,8 +256,6 @@
     "unavailableCombination": "Unavailable",
     "askOnWhatsApp": "Ask on WhatsApp",
     "whatsappMessage": "Hello Hurbad Hardware, I would like to ask about {name} ({variant}). {url}",
-    "notifyMe": "Notify me",
-    "notifyMeSoon": "Stock alerts arrive in the next release",
     "flashSale": "Flash sale",
     "endsIn": "Ends in",
     "countdownDays": "{days}d {hours}:{minutes}",
@@ -410,5 +408,17 @@
       "description": "Tap the heart on any product to save it here.",
       "cta": "Browse products"
     }
+  },
+  "stockAlert": {
+    "notifyMe": "Notify me",
+    "title": "Tell me when it's back",
+    "description": "We will message you once {product} is back in stock.",
+    "phone": "Phone number",
+    "email": "Email address",
+    "contactHint": "Give a phone number or an email address.",
+    "submit": "Notify me",
+    "submitting": "Saving…",
+    "success": "Done — we will let you know.",
+    "close": "Close"
   }
 }

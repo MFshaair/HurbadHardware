@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { CompareButton } from '@/components/compare/compare-button';
 import { AddToCartButton } from '@/components/cart/add-to-cart-button';
 import { WishlistButton } from '@/components/wishlist/wishlist-button';
+import { StockAlertDialog } from '@/components/catalog/stock-alert-dialog';
 import { Button } from '@/components/ui/button';
 import type { Availability } from '@/features/catalog/dto';
 
@@ -50,9 +51,7 @@ export function PurchaseActions({
     >
       <AddToCartButton variantId={variantId} quantity={quantity} availability={availability} size="lg" />
       {availability === 'OUT_OF_STOCK' && (
-        <Button variant="outline" disabled title={t('notifyMeSoon')}>
-          {t('notifyMe')}
-        </Button>
+        <StockAlertDialog variantId={variantId} productName={productName} />
       )}
       <WishlistButton productId={productId} initialInWishlist={inWishlist} />
       <CompareButton productId={productId} categoryPath={categoryPath} />
