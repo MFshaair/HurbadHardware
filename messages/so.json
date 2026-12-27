@@ -420,5 +420,38 @@
     "submitting": "Waa la kaydinayaa…",
     "success": "Waa la diyaariyay — waan ku ogeysiin doonaa.",
     "close": "Xir"
+  },
+  "sms": {
+    "OTP": "{code} waa koodhkaaga Hurbad Hardware. Wuxuu dhacayaa 10 daqiiqo. Cidna ha la wadaagin.",
+    "ORDER_CONFIRMED": "Hurbad Hardware: mahadsanid {name}! Dalabka {orderNumber} waa la xaqiijiyay. Wadarta {total}. Raac: {trackUrl}",
+    "PAYMENT_RECEIVED": "Hurbad Hardware: waxaan helnay lacagta {amount} ee dalabka {orderNumber} iyadoo la adeegsanayo {method}. Tixraac {reference}.",
+    "PAYMENT_FAILED": "Hurbad Hardware: lacag bixinta dalabka {orderNumber} lama dhammaystirin. Isku day mar kale: {retryUrl}",
+    "ORDER_SHIPPED": "Hurbad Hardware: dalabka {orderNumber} waa la diray iyadoo la adeegsanayo {carrier} (raadraac {trackingNumber}). Raac: {trackUrl}",
+    "ORDER_OUT_FOR_DELIVERY": "Hurbad Hardware: dalabka {orderNumber} maanta waa la keenayaa. Su'aal? WhatsApp {supportWhatsapp}",
+    "ORDER_DELIVERED": "Hurbad Hardware: dalabka {orderNumber} waa la gaarsiiyay. Ku raaxayso! Faallo nala wadaag: {reviewUrl}",
+    "ORDER_CANCELLED": "Hurbad Hardware: dalabka {orderNumber} waa la joojiyay. Sababta: {reason}. Lacag kasta oo la bixiyay waa la soo celin doonaa.",
+    "REFUND_ISSUED": "Hurbad Hardware: lacag celin dhan {amount} oo dalabka {orderNumber} ah ayaa la bixiyay iyadoo la adeegsanayo {method}. Sug 1-5 maalmood shaqo.",
+    "BACK_IN_STOCK": "Hurbad Hardware: {productName} ayaa dib u yimid. Halkan ka hel: {productUrl}",
+    "CART_ABANDONED": "Salaan {name}, waxaad kaga tagtay {itemCount, plural, one {# shay} other {# shay}} gaadhigaaga Hurbad Hardware. Dhammee dalabkaaga: {cartUrl}",
+    "REVIEW_REQUEST": "Sidee ahaa dalabkaaga Hurbad Hardware {orderNumber}? Faallo kooban nala wadaag: {reviewUrl}",
+    "MAGIC_LINK": "Xiriirkaaga galitaanka Hurbad Hardware: {url}",
+    "ACCOUNT_DELETION_SCHEDULED": "Hurbad Hardware: akoonkaaga waxaa la tirtiri doonaa {date}. Ka hor gal si aad u joojiso."
+  },
+  "email": {
+    "subject": {
+      "ORDER_CONFIRMED": "Dalabka {orderNumber} waa la xaqiijiyay",
+      "PAYMENT_RECEIVED": "Lacagta dalabka {orderNumber} waa la helay",
+      "PAYMENT_FAILED": "Lacag bixinta dalabka {orderNumber} lama dhammaystirin",
+      "ORDER_SHIPPED": "Dalabka {orderNumber} waa la diray",
+      "ORDER_OUT_FOR_DELIVERY": "Dalabka {orderNumber} maanta waa la keenayaa",
+      "ORDER_DELIVERED": "Dalabka {orderNumber} waa la gaarsiiyay",
+      "ORDER_CANCELLED": "Dalabka {orderNumber} waa la joojiyay",
+      "REFUND_ISSUED": "Lacag celinta dalabka {orderNumber} waa la bixiyay",
+      "BACK_IN_STOCK": "{productName} ayaa dib u yimid",
+      "CART_ABANDONED": "Wax baad kaga tagtay gaadhigaaga",
+      "REVIEW_REQUEST": "Sidee ahaa dalabkaaga {orderNumber}?",
+      "MAGIC_LINK": "Gal Hurbad Hardware",
+      "ACCOUNT_DELETION_SCHEDULED": "Tirtiridda akoonkaaga waa la qorsheeyay"
+    }
   }
 }

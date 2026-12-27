@@ -1,4 +1,4 @@
-import { logger } from '@/lib/logger';
+import { inngest } from '@/lib/inngest/client';
 
 export type DomainEventName = 'order/paid' | 'order/confirmed' | 'order/delivered' | 'order/cancelled';
 export interface DomainEvent {
@@ -7,10 +7,9 @@ export interface DomainEvent {
 }
 
 /**
- * Phase 3: log only. Phase 4 replaces the body with `inngest.send({ name, data })`.
- * The signature MUST NOT change — call sites in orders/service.ts are already correct.
+ * Phase 4: emits the real Inngest event. Signature unchanged from the Phase 3 stub — call
+ * sites in orders/service.ts are already correct.
  */
-export function emitDomainEvent(event: DomainEvent): Promise<void> {
-  logger.info('domain event emitted', { event: event.name, ...event.data });
-  return Promise.resolve();
+export async function emitDomainEvent(event: DomainEvent): Promise<void> {
+  await inngest.send({ name: event.name, data: event.data });
 }
