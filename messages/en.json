@@ -348,5 +348,41 @@
       "description": "Ask our shopping assistant for a recommendation in Somali or English.",
       "cta": "Ask the assistant"
     }
+  },
+  "cart": {
+    "title": "Cart",
+    "badgeLabel": "{count, plural, =0 {Cart, empty} one {Cart, # item} other {Cart, # items}}",
+    "empty": {
+      "title": "Your cart is empty",
+      "description": "Browse our catalogue and add something you like.",
+      "cta": "Continue shopping"
+    },
+    "itemCount": "{count, plural, one {# item} other {# items}}",
+    "continueShopping": "Continue shopping",
+    "checkout": "Checkout",
+    "remove": "Remove",
+    "quantity": "Quantity",
+    "increase": "Increase quantity",
+    "decrease": "Decrease quantity",
+    "addToCart": "Add to cart",
+    "adding": "Adding…",
+    "added": "Added ✓",
+    "outOfStock": "Out of stock",
+    "summary": "Order summary",
+    "subtotal": "Subtotal",
+    "discount": "Discount",
+    "loyaltyDiscount": "Loyalty points",
+    "shipping": "Delivery",
+    "shippingAtCheckout": "Calculated at checkout",
+    "tax": "Included VAT",
+    "total": "Total",
+    "freeShippingRemaining": "Add {amount} more for free delivery",
+    "warnings": {
+      "priceChanged": "Some prices changed since you added these items.",
+      "stockReduced": "We reduced a quantity to match available stock.",
+      "stockOut": "An item in your cart is out of stock.",
+      "couponDropped": "Your coupon no longer applies and was removed."
+    },
+    "help": "Need help? Chat on WhatsApp"
   }
 }

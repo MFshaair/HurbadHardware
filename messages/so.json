@@ -348,5 +348,41 @@
       "description": "Weydii kaaliyaha iibka talo af Soomaali ama Ingiriisi ah.",
       "cta": "Weydii kaaliyaha"
     }
+  },
+  "cart": {
+    "title": "Gaadhiga",
+    "badgeLabel": "{count, plural, =0 {Gaadhiga, waa madhan} one {Gaadhiga, # shay} other {Gaadhiga, # shay}}",
+    "empty": {
+      "title": "Gaadhigaagu waa madhan yahay",
+      "description": "Fiiri alaabtayada oo ku dar wax kaa soo jiitay.",
+      "cta": "Sii wad dukaameysiga"
+    },
+    "itemCount": "{count, plural, one {# shay} other {# shay}}",
+    "continueShopping": "Sii wad dukaameysiga",
+    "checkout": "Bixi",
+    "remove": "Ka saar",
+    "quantity": "Tirada",
+    "increase": "Kordhi tirada",
+    "decrease": "Yaree tirada",
+    "addToCart": "Ku dar gaadhiga",
+    "adding": "Waa lagu darayaa…",
+    "added": "Waa lagu daray ✓",
+    "outOfStock": "Ma jiro",
+    "summary": "Kooban dalabka",
+    "subtotal": "Wadarta hoose",
+    "discount": "Qiimo dhimis",
+    "loyaltyDiscount": "Dhibcaha daacadnimada",
+    "shipping": "Gaarsiin",
+    "shippingAtCheckout": "Waxaa lagu xisaabin doonaa marka aad bixinayso",
+    "tax": "Canshuurta (VAT) oo ku jirta",
+    "total": "Wadarta",
+    "freeShippingRemaining": "Ku dar {amount} kale si aad u hesho gaarsiin bilaash ah",
+    "warnings": {
+      "priceChanged": "Qiimaha qaar waa is beddelay tan iyo markaad ku dartay.",
+      "stockReduced": "Waxaan yareynay tirada si ay ula mid noqoto waxa la heli karo.",
+      "stockOut": "Shay gaadhigaaga ku jira ma jiro.",
+      "couponDropped": "Koodhkaagii dhimista ma shaqeeyo, waana laga saaray."
+    },
+    "help": "Caawimaad ma u baahan tahay? Nagala hadal WhatsApp"
   }
 }
