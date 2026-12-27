@@ -1,11 +1,22 @@
+import { Prisma } from '@prisma/client';
 import type { CheckoutSession, CountryCode, CurrencyCode, Locale } from '@prisma/client';
+import type { z } from 'zod';
 import { db } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { convertUsdCents } from '@/lib/money';
 import { buildCartDTO, loadCartAggregate } from '@/features/cart';
 import { getRates } from '@/features/currency';
 import { getBalance, getLoyaltySettings, maxRedeemablePoints } from '@/features/loyalty';
-import { listAvailablePaymentMethods, resolveChargeCurrency } from '@/features/payments';
+import {
+  assertMethodAvailable,
+  listAvailablePaymentMethods,
+  resolveChargeCurrency,
+} from '@/features/payments';
+import type {
+  saveCheckoutContactSchema,
+  saveCheckoutDeliverySchema,
+  saveCheckoutPaymentSchema,
+} from './schemas';
 import type {
   AddressDTO,
   AddressInput,
@@ -219,4 +230,203 @@ function toAddressDTO(a: {
     directions: a.directions,
     isDefault: a.isDefault,
   };
+}
+
+async function cartAndSession(ctx: CheckoutContext) {
+  const cart = await loadCartAggregate({ userId: ctx.userId, cartToken: ctx.cartToken });
+  if (!cart || cart.items.length === 0)
+    throw new AppError('CART_EMPTY', 'Your cart is empty', undefined, 409);
+  const session = await loadOrCreateSession(cart.id);
+  return { cart, session };
+}
+
+const atLeast = (current: number, step: number): number => Math.max(current, step);
+
+export async function saveContact(
+  ctx: CheckoutContext,
+  input: z.infer<typeof saveCheckoutContactSchema>,
+): Promise<CheckoutStateDTO> {
+  const { cart, session } = await cartAndSession(ctx);
+  await db.checkoutSession.update({
+    where: { id: session.id },
+    data: {
+      contactName: input.name,
+      contactPhone: input.phone,
+      contactEmail: input.email ?? null,
+      whatsappOptIn: input.whatsappOptIn,
+      step: atLeast(session.step, 2),
+    },
+  });
+  // K5: an identified cart can receive the abandonment reminder.
+  await db.cart.update({
+    where: { id: cart.id },
+    data: { contactPhone: input.phone, contactEmail: input.email ?? null, lastActivityAt: new Date() },
+  });
+  if (ctx.userId)
+    await db.user.update({ where: { id: ctx.userId }, data: { whatsappOptIn: input.whatsappOptIn } });
+  return getCheckoutState(ctx);
+}
+
+export async function saveDelivery(
+  ctx: CheckoutContext,
+  input: z.infer<typeof saveCheckoutDeliverySchema>,
+): Promise<CheckoutStateDTO> {
+  const { cart, session } = await cartAndSession(ctx);
+
+  if (input.fulfilmentType === 'PICKUP') {
+    const warehouse = await db.warehouse.findFirst({
+      where: { id: input.pickupWarehouseId, isActive: true, isPickupLocation: true, country: ctx.country },
+    });
+    if (!warehouse)
+      throw new AppError(
+        'PICKUP_UNAVAILABLE',
+        'This pickup location is not available',
+        { pickupWarehouseId: input.pickupWarehouseId },
+        409,
+      );
+    await db.checkoutSession.update({
+      where: { id: session.id },
+      data: {
+        fulfilmentType: 'PICKUP',
+        pickupWarehouseId: warehouse.id,
+        deliveryZoneId: null,
+        addressJson: Prisma.DbNull,
+        step: atLeast(session.step, 3),
+      },
+    });
+    return clearUnavailableMethodAndRead(ctx, session.id);
+  }
+
+  let address: AddressInput;
+  if (input.addressId !== undefined) {
+    if (!ctx.userId)
+      throw new AppError('NOT_FOUND', 'Address not found', { addressId: input.addressId }, 404);
+    const row = await db.address.findFirst({ where: { id: input.addressId, userId: ctx.userId } });
+    if (!row) throw new AppError('NOT_FOUND', 'Address not found', { addressId: input.addressId }, 404); // IDOR: never 403
+    address = {
+      fullName: row.fullName,
+      phone: row.phone,
+      country: row.country,
+      city: row.city,
+      district: row.district,
+      street: row.street,
+      landmark: row.landmark,
+      directions: row.directions,
+    };
+  } else {
+    address = input.address as AddressInput;
+  }
+  if (address.country !== ctx.country)
+    throw new AppError(
+      'ADDRESS_INVALID',
+      'Address country must match the checkout country',
+      { country: address.country },
+      400,
+    );
+
+  const zone = await db.deliveryZone.findFirst({
+    where: { country: ctx.country, city: address.city, isActive: true },
+  });
+  if (!zone)
+    throw new AppError(
+      'DELIVERY_ZONE_UNAVAILABLE',
+      'We do not deliver to this city yet',
+      { city: address.city },
+      409,
+    );
+
+  if (address.saveToAddressBook === true && ctx.userId) {
+    const existing = await db.address.count({ where: { userId: ctx.userId } });
+    await db.address.create({
+      data: {
+        userId: ctx.userId,
+        fullName: address.fullName,
+        phone: address.phone,
+        country: address.country,
+        city: address.city,
+        district: address.district,
+        street: address.street,
+        landmark: address.landmark,
+        directions: address.directions,
+        isDefault: existing === 0,
+      },
+    });
+  }
+
+  const { saveToAddressBook: _drop, ...snapshot } = address;
+  await db.checkoutSession.update({
+    where: { id: session.id },
+    data: {
+      fulfilmentType: 'DELIVERY',
+      pickupWarehouseId: null,
+      deliveryZoneId: zone.id,
+      addressJson: snapshot,
+      step: atLeast(session.step, 3),
+    },
+  });
+  await db.cart.update({ where: { id: cart.id }, data: { lastActivityAt: new Date() } });
+  return clearUnavailableMethodAndRead(ctx, session.id);
+}
+
+/** After a fulfilment change the previously chosen method may no longer be offered. */
+async function clearUnavailableMethodAndRead(
+  ctx: CheckoutContext,
+  sessionId: string,
+): Promise<CheckoutStateDTO> {
+  const state = await getCheckoutState(ctx);
+  const chosen = state.session.paymentMethod;
+  if (chosen !== null && !state.paymentMethods.some((m) => m.method === chosen)) {
+    await db.checkoutSession.update({ where: { id: sessionId }, data: { paymentMethod: null } });
+    return getCheckoutState(ctx);
+  }
+  return state;
+}
+
+export async function savePayment(
+  ctx: CheckoutContext,
+  input: z.infer<typeof saveCheckoutPaymentSchema>,
+): Promise<CheckoutStateDTO> {
+  const { session } = await cartAndSession(ctx);
+  const current = await getCheckoutState(ctx);
+
+  await assertMethodAvailable({
+    method: input.paymentMethod,
+    country: ctx.country,
+    displayCurrency: ctx.currency,
+    totalUsdCents: current.cart.totals.usdCents ?? current.cart.totals.total.amount,
+    fulfilmentType: current.session.fulfilmentType,
+    codEnabled: current.zones.find((z) => z.id === current.session.deliveryZoneId)?.codEnabled ?? false,
+    locale: ctx.locale,
+  });
+
+  const requested = input.loyaltyPointsToRedeem ?? 0;
+  if (requested > 0) {
+    if (requested > current.loyalty.balance) {
+      throw new AppError(
+        'LOYALTY_INSUFFICIENT',
+        'You do not have that many points',
+        { balance: current.loyalty.balance, requested },
+        400,
+      );
+    }
+    if (requested > current.loyalty.maxRedeemable) {
+      throw new AppError(
+        'LOYALTY_EXCEEDS_CAP',
+        'Points redemption is capped for this order',
+        { maxRedeemable: current.loyalty.maxRedeemable, requested },
+        400,
+      );
+    }
+  }
+
+  await db.checkoutSession.update({
+    where: { id: session.id },
+    data: {
+      paymentMethod: input.paymentMethod,
+      loyaltyPointsToRedeem: requested,
+      notes: input.notes ?? null,
+      step: atLeast(session.step, 4),
+    },
+  });
+  return getCheckoutState(ctx);
 }
