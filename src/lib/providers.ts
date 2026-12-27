@@ -8,6 +8,11 @@ import { R2Storage } from '@/lib/storage/r2';
 import { FakeStorage } from '@tests/fakes/fake-storage';
 import { getFakeChannel } from '@tests/fakes/fake-channel';
 import { FakeRateSource } from '@tests/fakes/fake-rate-source';
+import {
+  TwilioWhatsAppChannel,
+  TwilioSmsChannel,
+  ResendEmailChannel,
+} from '@/features/notifications/channels';
 
 let storageSingleton: ObjectStorage | null = null;
 
@@ -25,13 +30,16 @@ export const storage: ObjectStorage = {
   delete: (k) => getStorage().delete(k),
 };
 
-/**
- * Phase 0 registers only the fake; Phase 4 Task 4 returns the Twilio/Resend adapters in live mode.
- * The signature never changes.
- */
 export function getMessageChannel(channel: NotificationChannel): MessageChannel {
   if (env.PROVIDER_MODE === 'fake') return getFakeChannel(channel);
-  throw new Error(`No live MessageChannel registered for ${channel}; Phase 4 adds them.`);
+  switch (channel) {
+    case 'WHATSAPP':
+      return new TwilioWhatsAppChannel();
+    case 'SMS':
+      return new TwilioSmsChannel();
+    case 'EMAIL':
+      return new ResendEmailChannel();
+  }
 }
 
 let rateSourceSingleton: RateSource | null = null;
