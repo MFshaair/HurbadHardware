@@ -23,9 +23,12 @@ export {
 export {
   applyProviderResult,
   captureCodPayment,
+  executeRefund,
   handleWebhook,
+  markRefundManual,
   pollPaymentStatus,
   reconcilePending,
+  requestRefund,
   startPayment,
   type ProviderResult,
   type StartPaymentResult,

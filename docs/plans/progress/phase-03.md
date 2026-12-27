@@ -360,7 +360,48 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need `pnpm test:int` and/or
-a running dev server against the test DB. Task 22 (messages, no DB) is also still open. Continuing
-per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 16 (Refunds —
-`requestRefund`, `executeRefund`, `markRefundManual`).
+## Task 16 — Refunds — `requestRefund`, `executeRefund`, `markRefundManual` (HRN-89) — DONE
+
+`src/features/payments/service.ts`, `src/features/payments/index.ts`,
+`tests/integration/payments/refunds.test.ts` (9/9). Full gate green after merging three more
+concurrent pushes from the Phase 4 sibling worker (notification templates/emails, Twilio/Resend
+channel adapters, Twilio/Resend delivery-status webhooks under `src/app/api/webhooks/{twilio,
+resend}` — distinct route paths from this task's own `{mpesa,telebirr,stripe,waafipay}`, so no
+collisions). Committed `72ae6e4`, `0d6f175`, pushed as `6f4be50`.
+
+Deviations:
+- `Order.exchangeRate` is a Prisma `Decimal`, not a `string`; `convertUsdCents()` only accepts
+  `string | number`. Added `.toString()` at the one call site
+  (`convertUsdCents(input.amountUsdCents, payment.order.exchangeRate.toString(), payment.currency)`).
+- `logger.<level>({fields}, msg)` → `logger.<level>(msg, {fields})` call-site fixes, same as every
+  prior task.
+- Lint: `!payment || payment.orderId !== input.orderId` → `payment?.orderId !== input.orderId`
+  (`prefer-optional-chain`); typechecks fine because TS still narrows `payment` to non-null past
+  the early return.
+- `tests/fixtures/factories.ts`'s `createProduct`/`createOrder` adaptations already established in
+  Tasks 5/9/15 (`stock` as a plain number, `cartToken` not `guestToken`, `currency`/`totalUsdCents`/
+  `totalMinor` overrides added in Task 15) covered this task's test with no further factory changes.
+- Real bug caught by the full suite, not by this task's own test file: the "converts with the
+  order exchange rate" test upserts `ExchangeRate` for KES to `200` to prove the refund path
+  ignores a live rate change. `ExchangeRate` is reference data that `truncateAll()` deliberately
+  keeps (`tests/integration/truncate.ts`'s `KEEP` list), and the integration project runs every
+  test file in one shared process (`singleFork: true`), so that mutation leaked into every test
+  file that ran afterward in the same `pnpm test:int` invocation — surfaced as
+  `tests/integration/cart/actions.test.ts` failing on a KES total computed with the stale
+  overridden rate. Fixed by restoring the seeded KES rate (`129`, `source: 'seed'`,
+  `isOverridden: false`, from `prisma/seed/fixtures/rates.json` via `prisma/seed/index.ts`) in a
+  `try/finally` around that one test. Full suite reconfirmed green after the fix (42 files / 287
+  integration tests, 76 files / 428 unit tests).
+- No behavioural deviation from the plan's literal `requestRefund`/`executeRefund`/
+  `markRefundManual` logic — the restock-on-REFUNDED and `REFUND_ISSUED` notification behaviour
+  already existed in `transition()` from Task 6 and needed no changes; the plan's `restock` input
+  flag is stored on the `Refund` row but, exactly as in the plan, the actual restock decision in
+  `transition()` depends only on the order's pre-refund status (unshipped vs. shipped), which the
+  tests confirmed.
+
+## Remaining tasks
+
+Tasks 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need `pnpm test:int` and/or a
+running dev server against the test DB. Task 22 (messages, no DB) is also still open. Continuing
+per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 17 (Checkout
+DTOs, schemas and `getCheckoutState`).
