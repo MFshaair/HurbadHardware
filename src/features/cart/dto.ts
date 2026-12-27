@@ -43,6 +43,10 @@ export interface CartTotalsDTO {
   couponCode: string | null;
   loyaltyPointsRedeemed: number;
   freeShippingRemaining: Money | null;
+  /** Pre-conversion USD-cent figures (checkout needs these for currency-independent thresholds). */
+  usdCents?: number;
+  subtotalUsdCents?: number;
+  discountUsdCents?: number;
 }
 
 export interface CartDTO {
@@ -330,6 +334,9 @@ export async function buildCartDTO(cart: CartAggregate | null, opts: BuildCartDT
       loyaltyPointsRedeemed: totals.loyaltyPointsRedeemed,
       freeShippingRemaining:
         totals.freeShippingRemainingUsdCents === null ? null : toMoney(totals.freeShippingRemainingUsdCents),
+      usdCents: totals.totalUsdCents,
+      subtotalUsdCents: totals.subtotalUsdCents,
+      discountUsdCents: totals.discountUsdCents,
     },
   };
 }

@@ -73,6 +73,8 @@ Orders never reference live catalog data for display: `OrderItem` stores `produc
 
 `Order.guestToken` (additive) stores the `hh_cart` cookie value of the cart the order was created from. It is the guest's capability to read `/checkout/pay/[orderId]`, the confirmation page and the invoice, and to call `cancelMyOrder`. It is never sent to the client and is cleared when a user claims the order.
 
+`CheckoutSession.whatsappOptIn` (additive, `@default(true)`) holds the contact step's checkbox between checkout steps — "default checked" per 06 §6 — until it is snapshotted onto `Order.whatsappOptIn` when the order is placed.
+
 ## 5. Soft delete and PII scrub
 
 - `Product.deletedAt`: hidden from storefront and search; retained for order history.
