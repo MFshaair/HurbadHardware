@@ -119,21 +119,34 @@ describe('requestRefund', () => {
       totalUsdCents: 100_000,
       totalMinor: 12_900_000,
     });
-    await db.exchangeRate.upsert({
-      where: { currency: 'KES' },
-      create: { currency: 'KES', rate: '200', source: 'manual' },
-      update: { rate: '200', source: 'manual' },
-    });
-    const refund = await requestRefund({
-      orderId: order.id,
-      paymentId: payment.id,
-      amountUsdCents: 50_000,
-      reason: 'Half',
-      restock: false,
-      actorId: manager.id,
-    });
-    expect(refund.amountMinor).toBe(6_450_000); // 500 USD × 129 × 100
-    expect(refund.currency).toBe('KES');
+    // `ExchangeRate` is seed/reference data that `truncateAll()` deliberately keeps (see
+    // `tests/integration/truncate.ts`), so it is not reset between tests. Restore the seeded
+    // KES rate (129, source 'seed') afterwards so later test files that rely on it (e.g.
+    // `tests/integration/cart/actions.test.ts`) aren't affected by this file's mutation —
+    // integration tests all share one process (`singleFork: true`).
+    try {
+      await db.exchangeRate.upsert({
+        where: { currency: 'KES' },
+        create: { currency: 'KES', rate: '200', source: 'manual' },
+        update: { rate: '200', source: 'manual' },
+      });
+      const refund = await requestRefund({
+        orderId: order.id,
+        paymentId: payment.id,
+        amountUsdCents: 50_000,
+        reason: 'Half',
+        restock: false,
+        actorId: manager.id,
+      });
+      expect(refund.amountMinor).toBe(6_450_000); // 500 USD × 129 × 100
+      expect(refund.currency).toBe('KES');
+    } finally {
+      await db.exchangeRate.upsert({
+        where: { currency: 'KES' },
+        create: { currency: 'KES', rate: '129', source: 'seed', isOverridden: false },
+        update: { rate: '129', source: 'seed', isOverridden: false },
+      });
+    }
   });
 
   it('rejects an amount exceeding what is left with REFUND_EXCEEDS_PAID', async () => {
