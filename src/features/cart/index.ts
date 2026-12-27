@@ -1,3 +1,13 @@
+export {
+  addToCart,
+  applyCoupon,
+  captureCartContact,
+  removeCartLine,
+  removeCoupon,
+  setCartCurrency,
+  updateCartLine,
+} from './actions';
+export { getCart, getCartSummary } from './queries';
 export { mergeGuestCartIntoUser } from './merge';
 export {
   MAX_LINE_QUANTITY,
