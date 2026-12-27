@@ -458,7 +458,36 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 18–20, 29–30 (and the DB-dependent halves of 21, 23–28) need `pnpm test:int` and/or a
+## Task 18 — `saveCheckoutContact`, `saveCheckoutDelivery`, `saveCheckoutPayment` (HRN-91) — DONE
+
+`src/features/checkout/{service,actions,index}.ts`, `tests/integration/checkout/steps.test.ts`
+(14/14, 21/21 with the already-passing `state.test.ts`). Full gate green after merging one more
+Phase 4 sibling push (`features/loyalty/{dto,service,index}.ts` earn/expiry — read-only for this
+task's code, and `tests/fixtures/factories.ts` touched by both sides again but merged clean).
+Committed `024ba91`, pushed as `2442d13`.
+
+Deviations:
+- Same `loadActiveCart` → `loadCartAggregate` substitution as Task 17 and every cart-touching task
+  before it.
+- Lint: `addressJson: snapshot as unknown as Prisma.InputJsonObject` and
+  `paymentMethod: input.paymentMethod as PaymentMethod` were both flagged
+  `no-unnecessary-type-assertion` — the real `AddressInput`/`z.infer<saveCheckoutPaymentSchema>`
+  types already line up with what Prisma's `checkoutSession.update` expects, so both casts were
+  dropped entirely (not even narrowed to a single `as`).
+- `src/features/checkout/actions.ts` follows the exact `'use server'` / `createAction` /
+  `ActionContext` pattern already established in `src/features/cart/actions.ts` (same
+  `CHECKOUT_RATELIMIT = {key:'cart:ip', limit:120, windowSeconds:60, by:'ip'}` constant shape,
+  confirmed `cart:ip` is a real entry in `src/lib/ratelimit.ts`'s `RATE_LIMITS`, even though
+  `createAction`'s `rateLimit()` call only actually reads `opts.ratelimit.key` at runtime — the
+  `limit`/`windowSeconds` fields in the call are vestigial but required by the type).
+- No behavioural deviation from the plan's literal `saveContact`/`saveDelivery`/`savePayment`
+  logic (IDOR-safe address ownership check returning `NOT_FOUND` not `403`, zone resolution by
+  `(country, city)`, pickup validation, clearing a payment method the new fulfilment drops,
+  server-side loyalty cap/balance checks) — every test passed once the above were in place.
+
+## Remaining tasks
+
+Tasks 19–20, 29–30 (and the DB-dependent halves of 21, 23–28) need `pnpm test:int` and/or a
 running dev server against the test DB. Task 22 (messages, no DB) is also still open. Continuing
-per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 18
-(`saveCheckoutContact`, `saveCheckoutDelivery`, `saveCheckoutPayment` — service + actions).
+per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 19
+(`placeOrder`).
