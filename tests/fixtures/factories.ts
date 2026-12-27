@@ -6,6 +6,8 @@ import type {
   OrderStatus,
   Prisma,
   Product,
+  Promotion,
+  PromotionStatus,
   Role,
   User,
 } from '@prisma/client';
@@ -181,6 +183,30 @@ export async function createCoupon(
       minSubtotalUsdCents: 0,
       isActive: true,
       ...overrides,
+    },
+  });
+}
+
+export async function createPromotion(input: {
+  name?: string;
+  productId?: string;
+  variantId?: string;
+  promotionPriceUsdCents: number;
+  startsAt?: Date;
+  endsAt?: Date;
+  status?: PromotionStatus;
+  badgeText?: string;
+}): Promise<Promotion> {
+  return db.promotion.create({
+    data: {
+      name: input.name ?? 'Test promotion',
+      productId: input.productId ?? null,
+      variantId: input.variantId ?? null,
+      promotionPriceUsdCents: input.promotionPriceUsdCents,
+      startsAt: input.startsAt ?? new Date(Date.now() - 60_000),
+      endsAt: input.endsAt ?? new Date(Date.now() + 86_400_000),
+      status: input.status ?? 'ACTIVE',
+      badgeText: input.badgeText ?? null,
     },
   });
 }
