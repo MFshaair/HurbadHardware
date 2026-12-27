@@ -2,9 +2,13 @@ export { mergeGuestCartIntoUser } from './merge';
 export {
   MAX_LINE_QUANTITY,
   addLine,
+  applyCouponToCart,
+  captureContact,
   findActiveCart,
   getOrCreateCart,
+  removeCouponFromCart,
   removeLine,
+  setCurrency,
   touch,
   updateLine,
 } from './service';
