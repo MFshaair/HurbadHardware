@@ -9,3 +9,5 @@ export {
   updateLine,
 } from './service';
 export type { CartIdentity } from './service';
+export { buildCartDTO, emptyCartDTO, loadCartAggregate, toCouponLines, toPricingLines } from './dto';
+export type { BuildCartDTOOptions, CartAggregate, CartDTO, CartLineDTO, CartTotalsDTO } from './dto';
