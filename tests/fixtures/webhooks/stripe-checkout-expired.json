@@ -1,0 +1,19 @@
+{
+  "id": "evt_test_2",
+  "object": "event",
+  "type": "checkout.session.expired",
+  "data": {
+    "object": {
+      "id": "cs_test_2",
+      "object": "checkout.session",
+      "status": "expired",
+      "payment_status": "unpaid",
+      "amount_total": 50000,
+      "currency": "usd",
+      "payment_intent": null,
+      "client_reference_id": "pay_test_2",
+      "metadata": { "paymentId": "pay_test_2", "orderNumber": "HH-260910-FGHIJ" },
+      "customer_details": { "email": "buyer2@example.com", "phone": "+252612345679", "name": "Hodan Cabdi" }
+    }
+  }
+}

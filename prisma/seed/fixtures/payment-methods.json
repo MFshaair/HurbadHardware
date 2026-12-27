@@ -52,7 +52,7 @@
     "provider": "STRIPE",
     "enabled": true,
     "countries": ["SO", "KE", "ET", "DJ", "UG"],
-    "currencies": ["USD", "KES", "ETB", "UGX"],
+    "currencies": ["USD", "KES", "UGX"],
     "displayNameEn": "Visa / Mastercard",
     "displayNameSo": "Visa / Mastercard",
     "instructionsEn": "You will be redirected to a secure card checkout.",
