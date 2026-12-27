@@ -676,6 +676,31 @@
       "previousPage": "Previous page",
       "nextPage": "Next page",
       "pageOf": "Page {page} of {pageCount}"
+    },
+    "addresses": {
+      "title": "Addresses",
+      "add": "Add address",
+      "addTitle": "New address",
+      "editTitle": "Edit address",
+      "label": "Label (Home, Office)",
+      "fullName": "Full name",
+      "phone": "Phone",
+      "country": "Country",
+      "city": "City",
+      "cityPlaceholder": "Select a city",
+      "district": "District",
+      "street": "Street",
+      "landmark": "Landmark",
+      "directions": "Directions for the courier",
+      "makeDefault": "Use as default",
+      "default": "Default",
+      "save": "Save address",
+      "saving": "Saving…",
+      "edit": "Edit",
+      "delete": "Delete",
+      "emptyTitle": "No addresses yet",
+      "emptyBody": "Add one so checkout is faster next time.",
+      "countries": { "SO": "Somalia", "KE": "Kenya", "ET": "Ethiopia", "DJ": "Djibouti", "UG": "Uganda" }
     }
   }
 }

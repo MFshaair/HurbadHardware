@@ -6,8 +6,19 @@ import { createAction } from '@/lib/action';
 import { COOKIES, PREFERENCE_COOKIE_OPTIONS } from '@/lib/cookies';
 import { db } from '@/lib/db';
 import { defaultCurrencyForCountry } from '@/lib/geo';
-import { requestAccountDeletionSchema } from './schemas';
-import { requestAccountDeletionService } from './service';
+import {
+  addressIdSchema,
+  listAddressesSchema,
+  requestAccountDeletionSchema,
+  upsertAddressSchema,
+} from './schemas';
+import {
+  deleteAddressService,
+  listAddressesService,
+  requestAccountDeletionService,
+  setDefaultAddressService,
+  upsertAddressService,
+} from './service';
 
 const schema = z.object({
   country: z.enum(['SO', 'KE', 'ET', 'DJ', 'UG']),
@@ -40,5 +51,41 @@ export const requestAccountDeletion = createAction({
     // `auth: 'user'` guarantees ctx.userId; the assertion keeps strict mode honest.
     if (ctx.userId === null) throw new Error('unreachable: auth user');
     await requestAccountDeletionService(ctx.userId);
+  },
+});
+
+export const listAddresses = createAction({
+  schema: listAddressesSchema,
+  auth: 'user',
+  handler: (_input, ctx) => {
+    if (ctx.userId === null) throw new Error('unreachable: auth user');
+    return listAddressesService(ctx.userId);
+  },
+});
+
+export const upsertAddress = createAction({
+  schema: upsertAddressSchema,
+  auth: 'user',
+  handler: (input, ctx) => {
+    if (ctx.userId === null) throw new Error('unreachable: auth user');
+    return upsertAddressService(ctx.userId, input);
+  },
+});
+
+export const deleteAddress = createAction({
+  schema: addressIdSchema,
+  auth: 'user',
+  handler: (input, ctx) => {
+    if (ctx.userId === null) throw new Error('unreachable: auth user');
+    return deleteAddressService(ctx.userId, input.id);
+  },
+});
+
+export const setDefaultAddress = createAction({
+  schema: addressIdSchema,
+  auth: 'user',
+  handler: (input, ctx) => {
+    if (ctx.userId === null) throw new Error('unreachable: auth user');
+    return setDefaultAddressService(ctx.userId, input.id);
   },
 });

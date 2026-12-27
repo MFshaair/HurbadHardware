@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
+import type { z } from 'zod';
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { dispatch } from '@/features/notifications';
+import { AppError } from '@/lib/errors';
+import type { AddressDTO } from '@/features/checkout';
+import { toAddressDTO } from './dto';
+import type { upsertAddressSchema } from './schemas';
 
 export const DELETION_GRACE_DAYS = 30;
 
@@ -83,4 +88,71 @@ export async function scrubDeletedUsers(now = new Date()): Promise<{ scrubbed: n
     logger.info('user PII scrubbed', { userId: user.id });
   }
   return { scrubbed: users.length };
+}
+
+export async function listAddressesService(userId: string): Promise<AddressDTO[]> {
+  const rows = await db.address.findMany({
+    where: { userId },
+    orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+  });
+  return rows.map(toAddressDTO);
+}
+
+export async function upsertAddressService(
+  userId: string,
+  input: z.infer<typeof upsertAddressSchema>,
+): Promise<AddressDTO[]> {
+  const count = await db.address.count({ where: { userId } });
+  const shouldBeDefault = input.isDefault === true || count === 0;
+
+  await db.$transaction(async (tx) => {
+    if (input.id) {
+      const owned = await tx.address.findFirst({ where: { id: input.id, userId }, select: { id: true } });
+      if (!owned) throw new AppError('NOT_FOUND', 'Address not found', undefined, 404);
+    }
+    if (shouldBeDefault) await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
+    const data = {
+      userId,
+      label: input.label ?? null,
+      fullName: input.fullName,
+      phone: input.phone,
+      country: input.country,
+      city: input.city,
+      district: input.district,
+      street: input.street,
+      landmark: input.landmark,
+      directions: input.directions,
+      isDefault: shouldBeDefault,
+    };
+    if (input.id) await tx.address.update({ where: { id: input.id }, data });
+    else await tx.address.create({ data });
+  });
+  return listAddressesService(userId);
+}
+
+export async function deleteAddressService(userId: string, id: string): Promise<AddressDTO[]> {
+  const owned = await db.address.findFirst({ where: { id, userId } });
+  if (!owned) throw new AppError('NOT_FOUND', 'Address not found', undefined, 404);
+  await db.$transaction(async (tx) => {
+    await tx.address.delete({ where: { id } });
+    if (owned.isDefault) {
+      const next = await tx.address.findFirst({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      });
+      if (next) await tx.address.update({ where: { id: next.id }, data: { isDefault: true } });
+    }
+  });
+  return listAddressesService(userId);
+}
+
+export async function setDefaultAddressService(userId: string, id: string): Promise<AddressDTO[]> {
+  const owned = await db.address.findFirst({ where: { id, userId }, select: { id: true } });
+  if (!owned) throw new AppError('NOT_FOUND', 'Address not found', undefined, 404);
+  await db.$transaction([
+    db.address.updateMany({ where: { userId }, data: { isDefault: false } }),
+    db.address.update({ where: { id }, data: { isDefault: true } }),
+  ]);
+  return listAddressesService(userId);
 }

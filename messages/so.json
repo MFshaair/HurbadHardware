@@ -687,6 +687,31 @@
       "previousPage": "Bogga hore",
       "nextPage": "Bogga xiga",
       "pageOf": "Bogga {page} ee {pageCount}"
+    },
+    "addresses": {
+      "title": "Cinwaannada",
+      "add": "Ku dar cinwaan",
+      "addTitle": "Cinwaan cusub",
+      "editTitle": "Wax ka beddel cinwaanka",
+      "label": "Magac (Guriga, Xafiiska)",
+      "fullName": "Magaca oo buuxa",
+      "phone": "Taleefan",
+      "country": "Wadanka",
+      "city": "Magaalada",
+      "cityPlaceholder": "Dooro magaalo",
+      "district": "Degmada",
+      "street": "Waddada",
+      "landmark": "Calaamad la yaqaan",
+      "directions": "Tilmaamo loogu talagalay wadaha",
+      "makeDefault": "Ka dhig mid caadi ah",
+      "default": "Caadi",
+      "save": "Kaydi cinwaanka",
+      "saving": "Waa la kaydinayaa…",
+      "edit": "Wax ka beddel",
+      "delete": "Tirtir",
+      "emptyTitle": "Wali cinwaan ma jiro",
+      "emptyBody": "Mid ku dar si bixintu u dhaqso badnaato marka xigta.",
+      "countries": { "SO": "Soomaaliya", "KE": "Kenya", "ET": "Itoobiya", "DJ": "Jabuuti", "UG": "Uganda" }
     }
   }
 }
