@@ -735,6 +735,24 @@
       "emailHint": "Receipts, invoices and updates.",
       "preferredHint": "We try this channel first, then the others.",
       "saved": "Preferences saved"
+    },
+    "loyalty": {
+      "title": "Loyalty points",
+      "balance": "Your balance",
+      "worth": "Worth {value} at checkout",
+      "expiring": "{points} points expire on {date}",
+      "date": "Date",
+      "activity": "Activity",
+      "points": "Points",
+      "emptyTitle": "No points yet",
+      "emptyBody": "You earn 1 point for every USD 1 paid, credited once your order is delivered.",
+      "type": {
+        "EARN": "Earned from an order",
+        "REDEEM": "Redeemed at checkout",
+        "EXPIRE": "Points expired",
+        "ADJUST": "Adjustment by our team",
+        "REVERSAL": "Reversed"
+      }
     }
   }
 }

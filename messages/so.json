@@ -746,6 +746,24 @@
       "emailHint": "Rasiidyo, qaansheegyo iyo cusbooneysiin.",
       "preferredHint": "Marka hore waxaan isku daynaa habkan, kaddibna kuwa kale.",
       "saved": "Doorashooyinka waa la kaydiyay"
+    },
+    "loyalty": {
+      "title": "Dhibcaha abaalmarinta",
+      "balance": "Hadhaagaaga",
+      "worth": "Waxay u dhigantaa {value} marka aad bixinayso",
+      "expiring": "{points} dhibcood waxay dhacayaan {date}",
+      "date": "Taariikhda",
+      "activity": "Dhaqdhaqaaqa",
+      "points": "Dhibco",
+      "emptyTitle": "Wali dhibco ma jiraan",
+      "emptyBody": "Waxaad heshaa 1 dhibic doolar kasta oo aad bixiso, waxaana lagu daraa marka dalabkaaga la gaarsiiyo.",
+      "type": {
+        "EARN": "Laga helay dalab",
+        "REDEEM": "La isticmaalay bixinta",
+        "EXPIRE": "Dhibco dhacay",
+        "ADJUST": "Hagaajin kooxdayada",
+        "REVERSAL": "La celiyay"
+      }
     }
   }
 }

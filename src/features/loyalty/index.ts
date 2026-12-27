@@ -9,3 +9,4 @@ export {
   POINT_EXPIRY_MONTHS,
 } from './service';
 export type { LoyaltySummaryDTO, LoyaltyTxDTO } from './dto';
+export { getLoyaltySummary as getLoyaltySummaryAction } from './actions';
