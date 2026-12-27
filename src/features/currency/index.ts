@@ -1,5 +1,3 @@
-export { setDisplayCurrency } from './actions';
-
 export {
   getRates,
   getRate,

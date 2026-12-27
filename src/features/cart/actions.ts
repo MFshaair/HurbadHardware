@@ -6,6 +6,7 @@ import type { ActionContext } from '@/lib/action';
 import { COOKIES, ONE_YEAR_SECONDS } from '@/lib/cookies';
 import { buildCartDTO, loadCartAggregate } from './dto';
 import type { CartDTO } from './dto';
+import { setUserCurrency } from '@/features/users/preferences';
 import {
   addLine,
   applyCouponToCart,
@@ -95,7 +96,7 @@ export const removeCoupon = createAction({
   },
 });
 
-/** M4: cart currency + `hh_currency` cookie; the user preference is written in Task 14. */
+/** M4 / RECONCILIATION B9: cart currency + `hh_currency` cookie + `User.currency` when signed in. */
 export const setCartCurrency = createAction({
   schema: setCartCurrencySchema,
   auth: 'public',
@@ -107,6 +108,7 @@ export const setCartCurrency = createAction({
       sameSite: 'lax',
       maxAge: ONE_YEAR_SECONDS,
     });
+    if (ctx.userId !== null) await setUserCurrency(ctx.userId, input.currency);
     return currentCartDTO(ctx, input.currency);
   },
 });
