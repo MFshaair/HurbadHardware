@@ -384,5 +384,15 @@
       "couponDropped": "Koodhkaagii dhimista ma shaqeeyo, waana laga saaray."
     },
     "help": "Caawimaad ma u baahan tahay? Nagala hadal WhatsApp"
+  },
+  "coupon": {
+    "title": "Koodhka dhimista",
+    "label": "Koodhka dhimista",
+    "placeholder": "tusaale WELCOME10",
+    "apply": "Isticmaal",
+    "applying": "Waa la isticmaalayaa…",
+    "remove": "Ka saar koodhka",
+    "applied": "Koodhka {code} waa la isticmaalay",
+    "signInRequired": "Gal si aad u isticmaasho koodhkan"
   }
 }

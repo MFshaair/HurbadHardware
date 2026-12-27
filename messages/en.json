@@ -384,5 +384,15 @@
       "couponDropped": "Your coupon no longer applies and was removed."
     },
     "help": "Need help? Chat on WhatsApp"
+  },
+  "coupon": {
+    "title": "Coupon",
+    "label": "Coupon code",
+    "placeholder": "e.g. WELCOME10",
+    "apply": "Apply",
+    "applying": "Applying…",
+    "remove": "Remove coupon",
+    "applied": "Coupon {code} applied",
+    "signInRequired": "Sign in to use this coupon"
   }
 }
