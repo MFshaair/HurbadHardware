@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/layout/empty-state';
@@ -13,6 +13,12 @@ import { CouponForm } from './coupon-form';
 export function CartPageView({ initialCart }: { initialCart: CartDTO }) {
   const t = useTranslations('cart');
   const [cart, setCart] = useState(initialCart);
+
+  // A server re-render (e.g. router.refresh() after a currency switch) passes a fresh
+  // initialCart; adopt it, since useState's initial value is otherwise only read once.
+  useEffect(() => {
+    setCart(initialCart);
+  }, [initialCart]);
 
   if (cart.lines.length === 0) {
     return (

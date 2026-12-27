@@ -16,6 +16,11 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     locale: 'en-KE',
     timezoneId: 'Africa/Nairobi',
+    // Some sandboxes pre-install a Chromium build at a fixed path that doesn't match the
+    // headless-shell revision this pinned @playwright/test version expects; opt in there only.
+    ...(process.env.PLAYWRIGHT_CHROMIUM_PATH
+      ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } }
+      : {}),
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

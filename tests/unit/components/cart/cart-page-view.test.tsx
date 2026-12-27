@@ -74,4 +74,24 @@ describe('CartPageView', () => {
     expect(screen.getByText(messages.cart.empty.title)).toBeInTheDocument();
     expect(screen.queryByTestId('cart-line')).not.toBeInTheDocument();
   });
+
+  it('adopts a fresh initialCart when the server re-renders with a new currency', () => {
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <CartPageView initialCart={CART} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('$2,000.00');
+
+    const kesCart: CartDTO = {
+      ...CART,
+      totals: { ...CART.totals, currency: 'KES', total: { amount: 258_000, currency: 'KES' } },
+    };
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <CartPageView initialCart={kesCart} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('KSh 2,580');
+  });
 });
