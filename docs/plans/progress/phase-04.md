@@ -114,10 +114,73 @@ Deviations:
   clause, which is always true whenever the preceding `recipient.smsOptIn` already holds (dead
   condition the plan's own code carried).
 
+## Task 6 — Twilio and Resend delivery webhooks with WhatsApp→SMS retry (HRN-110) — DONE
+
+`src/features/notifications/webhooks.ts`, `src/app/api/webhooks/{twilio,resend}/route.ts`.
+Committed `de01d60`, pushed.
+
+Deviations:
+- `svix@2.11.2`'s `Webhook.verify()` only checks the signature (throws on failure) and returns
+  `undefined` — it no longer parses and hands back the request body like the version the plan was
+  written against. Call it for its side effect, then `JSON.parse(raw)` separately.
+- `env.TWILIO_AUTH_TOKEN` / `RESEND_WEBHOOK_SECRET` are `optionalStr` in `env.ts` (validated by
+  their adapters at first use, not centrally), so both call sites coalesce to `''`.
+- `status-webhooks.test.ts`'s `log()` helper typed with an explicit override shape instead of
+  `Partial<Parameters<typeof db.notificationLog.create>[0]['data']>`: that type is a Prisma
+  `CreateInput`/`UncheckedCreateInput` union, and `Partial`-spreading it loses the discriminant.
+
+## Task 7 — `buildWhatsAppLink` for product/order questions (HRN-111) — DONE
+
+`src/features/notifications/whatsapp-link.ts`. Committed `a03bda0`, pushed.
+
+The floating "chat with support" WhatsApp button the plan's own Task 7 wanted to create
+(`src/components/WhatsAppFab.tsx`, hidden on checkout) **already exists** from an earlier phase
+at `src/components/layout/whatsapp-fab.tsx`, already mounted in `(shop)/layout.tsx`, already
+hides itself on checkout via a pathname check. Did not touch it or build a duplicate. Only
+`buildWhatsAppLink` (the locale-aware deep link with a pre-filled product/order question) was
+genuinely new. No `chatOnWhatsApp` i18n key added since nothing consumes it yet.
+
+## Task 8 — Loyalty earn, reversal, expiry, ledger summary (HRN-112) — DONE
+
+`src/features/loyalty/{service,dto,index}.ts`. Committed `95c8df9`, pushed.
+
+Deviations:
+- **Real bug found and fixed in the plan's own formula**: `earnForOrder` is supposed to earn
+  points only on the cash the customer actually paid, excluding any loyalty-funded part. The
+  plan's formula was `totalUsdCents - loyaltyDiscountUsdCents`, but
+  `src/features/pricing/engine.ts` computes `totalUsdCents` as `afterLoyalty + shipping` — i.e.
+  already net of the loyalty discount in this codebase. Subtracting it again would double-count.
+  Fixed to use `order.totalUsdCents` directly; confirmed against the plan's own test fixture
+  numbers, which only check out with no second subtraction.
+- `tests/fixtures/factories.ts`'s `createOrder` gained more additive optional overrides
+  (`contactPhone`, `contactEmail`, `whatsappOptIn`, `paidAt`, `loyaltyDiscountUsdCents`,
+  `loyaltyPointsRedeemed`) across this task and Task 5; the sibling concurrently added their own
+  (`currency`, `totalUsdCents`, `totalMinor`) to the same function — both sets merged cleanly
+  each time, full gate re-run after every merge.
+- **Deferred, needs the supervisor's/sibling's sign-off**: wiring `reverseForOrder(order.id, tx)`
+  into `src/features/orders/service.ts`'s `transition()` (replacing the inline loyalty-REDEEM-
+  reversal code already there in the `CANCELLED` branch). That file is the sibling's active Phase
+  3 scope; flagged it rather than editing it. `reverseForOrder` itself is built, tested, and
+  exported from `@/features/loyalty`, ready whenever that edit lands.
+
+## Task 9 — `orders/post-payment` and `orders/delivered` Inngest functions (HRN-113) — DONE
+
+`src/lib/inngest/functions/{orders-post-payment,orders-delivered}.ts`. Committed `80e2d2d`, pushed.
+
+Deviations:
+- `commitReservations`'s real signature (Phase 3) is `(tx, order, actorId): Promise<void>`, not
+  the plan's assumed `commitReservations(orderId): Promise<{committed: number}>`. Wrapped the
+  call in `db.$transaction(...)` for the row lock it takes internally, passing `actorId: null`
+  (system-initiated convergence, no staff actor).
+- Reused the exact `ORDER_CONFIRMED:<orderId>` dedupeKey format `transition()` already uses for
+  its synchronous notification, so a retry of this event naturally dedupes against it instead of
+  double-sending — the intended "convergence" behaviour.
+- Lint: two `if (a && a.b)` patterns rewritten as optional chains.
+
 ## Remaining tasks
 
-Tasks 6–29 of `docs/plans/phase-04-notifications-account.md` (webhooks, WhatsApp link/button,
-loyalty completion, Inngest cron/post-payment/delivered/back-in-stock functions, account
-deletion/scrub job, order DTOs/queries/actions, OrderTimeline, public tracking page, account
-pages, reviews, Q&A, e2e journeys 6–8, final phase gate). Continuing in order; will flag the
-pending invoice-attachment follow-up again once Task 28 (sibling's Phase 3 scope) ships.
+Tasks 10–29 of `docs/plans/phase-04-notifications-account.md` (Inngest cron functions, cart
+abandonment, back-in-stock notifications, account deletion/scrub job, order DTOs/queries/
+actions, OrderTimeline, public tracking page, account pages, reviews, Q&A, e2e journeys 6–8,
+final phase gate). Continuing in order; will flag the pending `reverseForOrder` wiring and
+invoice-attachment follow-ups again once their blocking sibling tasks ship.
