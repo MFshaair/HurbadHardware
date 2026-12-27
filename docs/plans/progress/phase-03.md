@@ -908,10 +908,56 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 27–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 24–28 need a running dev server
-for full manual verification in addition to `pnpm test:int`/`pnpm typecheck`/`pnpm build` — and
-`pnpm build` itself is currently broken by two pre-existing, unrelated Phase 4 issues flagged to
-the supervisor (Task 24's and Task 25's notes above; Task 26 reproduced the same one, no new
-issue). Continuing per the supervisor's standing instruction to take the recommended option at
-routine decision points and keep going. Next: Task 27 (Confirmation page and
-ConfirmationActions).
+## Task 27 — Confirmation page and `ConfirmationActions` (HRN-100) — DONE
+
+`src/app/[locale]/(checkout)/order/[orderNumber]/confirmation/page.tsx`,
+`src/components/checkout/{OrderNumberCopy,ConfirmationActions}.tsx`,
+`tests/unit/components/checkout/confirmation-actions.test.tsx` (5/5, 34/34 with the rest of
+`tests/unit/components/checkout/`). Full gate green, **`pnpm build` now passes cleanly** — see
+below. Committed `5b0af50`, merged one Phase 4 sibling push (new `/account` pages; also the fix
+for both pre-existing build issues flagged in Tasks 24/25 — see below), pushed as `6bf5453`.
+
+Deviations:
+- Dropped the plan's `getRequestContext()` for `resolveRequestContext()`, as in every page-level
+  task since 23.
+- **`Button` has no `destructive` variant at all — not a missing style, a real type error.** The
+  component's own doc comment states it outright: "variants are primary | ink | outline | ghost |
+  whatsapp — there is no square/destructive/secondary/link variant," and `VariantProps` is a
+  strict union, so the plan's literal `variant="destructive"` on the "Yes, cancel it" button
+  would not typecheck at all. Used `variant="ghost"` with a destructive-colored className
+  instead (`bg-destructive text-white hover:bg-destructive/90`), matching the one existing
+  solid-destructive style in the repo (`src/components/ui/badge.tsx`'s destructive variant).
+- Replaced the plan's always-empty placeholder for the total row's left cell
+  (`{t('confirmation.number') === '' ? '' : ''}{/* keeps the row aligned */}` — a ternary that
+  evaluates to `''` either way, apparently meant only to keep the `justify-between` row aligned)
+  with a plain empty `<span />`: identical effect, no dead conditional.
+- Lint: wrapped the bare `·`/`×` separators in the items list and the pickup line in
+  `<span aria-hidden>`, the same storefront-text fix as Tasks 23/25/26 — the plan's own literal
+  code has the identical bare-JSXText issue here too, just not caught by lint in the draft.
+- No other behavioural deviation from the plan's literal confirmation-page/copy-button/
+  cancel-flow logic (Track/Continue/invoice CTAs, paid-vs-COD-vs-unpaid banner, items/address
+  display, cancel confirm-then-submit with reason, server-error surfacing) — every test passed on
+  the first run once the above were in place; this is the first task since 17 that needed no
+  actual test-failure-driven fix of its own.
+
+**Both pre-existing build issues flagged in Tasks 24 and 25 are now fixed, by the Phase 4
+sibling, in the push merged into this commit.** `country-switcher.tsx` now imports
+`setCountryPreference` from `@/features/users/actions` instead of the `@/features/users` barrel,
+and `track-form.tsx` now imports `trackOrderPublic`/`OrderTrackingDTO` from
+`@/features/orders/actions`/`@/features/orders/queries` instead of the `@/features/orders`
+barrel — both with an explanatory comment that a barrel pulling in a `service.ts`/`queries.ts`
+with Node builtins or `next/headers` fails webpack's client-boundary check for any `'use client'`
+importer of the whole barrel, even though only one of the barrel's many exports is actually used.
+Re-ran `pnpm build` after this merge and it now **passes cleanly**, including every route this
+phase has added so far (`/[locale]/checkout`, `/[locale]/checkout/pay/[orderId]`,
+`/[locale]/order/[orderNumber]/confirmation`). Confirmed full gate green after the merge: 94
+files/490 unit tests, 53 files/353 integration tests, i18n:check 586 keys (sibling's account
+pages added 44 new keys, nothing from this task).
+
+## Remaining tasks
+
+Task 28 (frontend) and 29–30 (e2e, phase gate) remain. `pnpm build` is healthy again as of this
+task's merge — Tasks 24–28 can now be fully verified with the complete gate including `pnpm
+build`. Continuing per the supervisor's standing instruction to take the recommended option at
+routine decision points and keep going. Next: Task 28 (Invoice PDF — invoice.tsx and GET
+/api/invoices/[orderId]).
