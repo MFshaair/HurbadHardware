@@ -857,9 +857,61 @@ isn't this task's to fix, and flagged it to the supervisor for the sibling's att
 
 ## Remaining tasks
 
-Tasks 26–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 24–28 need a running dev server
+## Task 26 — Pay page: `PayClient`, `PaymentPushWaiting`, polling and retry (HRN-99) — DONE
+
+`src/app/[locale]/(checkout)/checkout/pay/[orderId]/page.tsx`,
+`src/components/checkout/{PaymentPushWaiting,PayClient}.tsx`,
+`tests/unit/components/checkout/pay-client.test.tsx` (6/6, 29/29 with the rest of
+`tests/unit/components/checkout/`). `pnpm typecheck`/`lint`/`test:unit` (90 files/481 tests)/
+`i18n:check` (542 keys, unchanged) all green; `pnpm test:int` unaffected (53 files/353 tests).
+`pnpm build` reproduces the exact same pre-existing, unrelated failure as Task 25's note (not a
+new one — confirmed by running it on this task's own changes, same `track-form.tsx`/
+`action-context.ts` trace, unaffected by anything here). Committed `7e6aea5`, no sibling push to
+merge, pushed directly.
+
+Deviations:
+- Dropped the plan's `getRequestContext()` for the established `resolveRequestContext()`
+  no-arg convention — same substitution as every page-level task since 23.
+- `payment!.id`/`.checkoutUrl`/etc. (plan's literal non-null assertions after
+  `if (!payment) localeRedirect(...)`) are forbidden in `src/**` by `no-non-null-assertion`. Fixed
+  by testing `payment === undefined` and adding an explicit `return;` right after the redirect
+  call in both early-exit branches, so TypeScript's own control-flow narrowing does the rest —
+  no assertions needed anywhere in the function.
+- `Loader2` → `Loader2Icon`, matching the one existing `lucide-react` import convention in the
+  repo (`src/components/ui/sonner.tsx`), which already uses the `*Icon`-suffixed names even
+  though lucide-react still exports the unsuffixed aliases too.
+- Lint: two `useEffect` cleanup functions (`return () => clearInterval(id)`, in both
+  `PaymentPushWaiting` and `PayClient`) are `no-confusing-void-expression` arrow-shorthand →
+  wrapped in braces, same pattern as every prior task. Test file: `{ ...window.location, assign }`
+  (jsdom's `Location` is a class instance, not a plain object) is `no-misused-spread` → replaced
+  with `Object.assign({}, window.location, { assign })`, which the rule allows.
+- **Real bug found and fixed via the test's own actual failure, not assumed — in the plan's own
+  literal `PayClient` code.** The "stops polling after a FAILED poll" test (the plan's own,
+  copied verbatim) failed: `pollPaymentStatus`'s call count rose from 1 to 2 over the next 9
+  simulated seconds, when it should have stayed at 1. Root cause: the plan's literal code keys
+  the polling `useEffect` on `tick`'s identity (`}, [tick])`), and `tick` itself is a
+  `useCallback` that depends on `router` (`}, [current.id, router])`) — but `useRouter()`'s mock
+  (and plausibly even a real, non-memoized router reference) returns a fresh object every render,
+  so `tick`'s identity changes on *every* re-render, including the one caused by `setStatus`
+  inside `tick` itself. That re-render re-runs the `[tick]` effect, which resets
+  `stopped.current = false` and rebuilds the interval from scratch — silently restarting polling
+  right after the very call that was supposed to stop it. Fixed by keeping a ref to the latest
+  `tick` (`tickRef.current = tick`, updated every render) and keying the interval effect on
+  `current.id` instead of `tick`'s identity: the interval now only tears down and rebuilds when
+  the actual payment being polled changes (i.e. after a successful `retryPayment`), which is also
+  exactly when `stopped.current` should legitimately reset. Confirmed the fix doesn't regress the
+  "retries with the same method and restarts polling" test, which still needs that reset to fire
+  for a genuinely new payment id.
+- No other behavioural deviation from the plan's literal push/redirect/success/failed states,
+  retry/change-method flow, or page-level access/redirect logic — every test passed once the
+  above were in place.
+
+## Remaining tasks
+
+Tasks 27–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 24–28 need a running dev server
 for full manual verification in addition to `pnpm test:int`/`pnpm typecheck`/`pnpm build` — and
 `pnpm build` itself is currently broken by two pre-existing, unrelated Phase 4 issues flagged to
-the supervisor (Task 24's and Task 25's notes above). Continuing per the supervisor's standing
-instruction to take the recommended option at routine decision points and keep going. Next: Task
-26 (Pay page — PayClient, PaymentPushWaiting, polling and retry).
+the supervisor (Task 24's and Task 25's notes above; Task 26 reproduced the same one, no new
+issue). Continuing per the supervisor's standing instruction to take the recommended option at
+routine decision points and keep going. Next: Task 27 (Confirmation page and
+ConfirmationActions).
