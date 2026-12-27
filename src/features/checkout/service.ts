@@ -3,14 +3,19 @@ import type { CheckoutSession, CountryCode, CurrencyCode, Locale } from '@prisma
 import type { z } from 'zod';
 import { db } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { verifyHuman } from '@/lib/human';
 import { convertUsdCents } from '@/lib/money';
 import { buildCartDTO, loadCartAggregate } from '@/features/cart';
 import { getRates } from '@/features/currency';
 import { getBalance, getLoyaltySettings, maxRedeemablePoints } from '@/features/loyalty';
+import { createOrder } from '@/features/orders';
 import {
   assertMethodAvailable,
+  assertPayerPhoneForMethod,
   listAvailablePaymentMethods,
   resolveChargeCurrency,
+  startPayment,
+  type StartPaymentResult,
 } from '@/features/payments';
 import type {
   saveCheckoutContactSchema,
@@ -429,4 +434,105 @@ export async function savePayment(
     },
   });
   return getCheckoutState(ctx);
+}
+
+export interface PlaceOrderResult {
+  orderId: string;
+  orderNumber: string;
+  payment: StartPaymentResult;
+}
+
+/** 04 §6 placeOrder: validate, create the order (reservations + redemptions), then start the payment. */
+export async function placeOrder(
+  ctx: CheckoutContext,
+  input: { payerPhone?: string },
+  requestIp: string,
+): Promise<PlaceOrderResult> {
+  // RECONCILIATION I6: BotID verification is invisible and server-side, with no client token.
+  await verifyHuman({ ip: requestIp });
+
+  const { cart, session } = await cartAndSession(ctx);
+  if (session.contactName === null || session.contactPhone === null) {
+    throw new AppError('VALIDATION_ERROR', 'Complete the contact step first', { step: 1 }, 400);
+  }
+  if (session.paymentMethod === null) {
+    throw new AppError('VALIDATION_ERROR', 'Choose a payment method first', { step: 3 }, 400);
+  }
+  if (
+    session.fulfilmentType === 'DELIVERY' &&
+    (session.deliveryZoneId === null || session.addressJson === null)
+  ) {
+    throw new AppError('VALIDATION_ERROR', 'Complete the delivery step first', { step: 2 }, 400);
+  }
+  if (session.fulfilmentType === 'PICKUP' && session.pickupWarehouseId === null) {
+    throw new AppError('VALIDATION_ERROR', 'Choose a pickup location first', { step: 2 }, 400);
+  }
+
+  const state = await getCheckoutState(ctx);
+  const method = state.paymentMethods.find((m) => m.method === session.paymentMethod);
+  if (!method)
+    throw new AppError(
+      'PAYMENT_METHOD_UNAVAILABLE',
+      'The chosen payment method is no longer available',
+      { method: session.paymentMethod },
+      409,
+    );
+
+  // Fail fast on a bad payer phone: better here than after the order exists.
+  assertPayerPhoneForMethod(session.paymentMethod, input.payerPhone);
+
+  let fulfilment: Parameters<typeof createOrder>[0]['fulfilment'];
+  if (session.fulfilmentType === 'PICKUP') {
+    const warehouseId = session.pickupWarehouseId;
+    if (warehouseId === null)
+      throw new AppError('VALIDATION_ERROR', 'Choose a pickup location first', { step: 2 }, 400);
+    fulfilment = { type: 'PICKUP', warehouseId };
+  } else {
+    const zoneId = session.deliveryZoneId;
+    const addr = sessionAddress(session);
+    if (zoneId === null || addr === null)
+      throw new AppError('VALIDATION_ERROR', 'Complete the delivery step first', { step: 2 }, 400);
+    fulfilment = {
+      type: 'DELIVERY',
+      zoneId,
+      address: {
+        fullName: addr.fullName,
+        phone: addr.phone,
+        country: addr.country,
+        city: addr.city,
+        district: addr.district,
+        street: addr.street,
+        landmark: addr.landmark,
+        directions: addr.directions,
+      },
+    };
+  }
+
+  const created = await createOrder({
+    cartId: cart.id,
+    identity: { userId: ctx.userId, cartToken: ctx.cartToken },
+    locale: ctx.locale,
+    country: ctx.country,
+    currency: method.chargeCurrency,
+    paymentMethod: session.paymentMethod,
+    contact: {
+      name: session.contactName,
+      phone: session.contactPhone,
+      email: session.contactEmail,
+      whatsappOptIn: session.whatsappOptIn,
+    },
+    fulfilment,
+    loyaltyPointsToRedeem: session.loyaltyPointsToRedeem,
+    customerNotes: session.notes,
+  });
+
+  const payment = await startPayment({
+    orderId: created.orderId,
+    method: session.paymentMethod,
+    payerPhone: input.payerPhone,
+    locale: ctx.locale,
+    access: { userId: ctx.userId, role: null, cartToken: ctx.cartToken },
+  });
+
+  return { orderId: created.orderId, orderNumber: created.orderNumber, payment };
 }

@@ -1,11 +1,13 @@
 export {
   getCheckoutState,
   loadOrCreateSession,
+  placeOrder,
   saveContact,
   saveDelivery,
   savePayment,
   sessionAddress,
   type CheckoutContext,
+  type PlaceOrderResult,
 } from './service';
 export type {
   AddressDTO,
@@ -24,6 +26,7 @@ export {
 } from './schemas';
 export {
   getCheckoutState as getCheckoutStateAction,
+  placeOrder as placeOrderAction,
   saveCheckoutContact,
   saveCheckoutDelivery,
   saveCheckoutPayment,
