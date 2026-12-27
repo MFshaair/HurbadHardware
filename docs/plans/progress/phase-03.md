@@ -487,7 +487,49 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 19–20, 29–30 (and the DB-dependent halves of 21, 23–28) need `pnpm test:int` and/or a
-running dev server against the test DB. Task 22 (messages, no DB) is also still open. Continuing
-per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 19
-(`placeOrder`).
+## Task 19 — `placeOrder` (HRN-92) — DONE
+
+`src/features/checkout/{service,actions,index}.ts`,
+`tests/integration/checkout/place-order.test.ts` (7/7, 28/28 with the rest of
+`tests/integration/checkout/`). Full gate green after merging one more Phase 4 sibling push
+(`src/lib/inngest/functions/orders-{post-payment,delivered}.ts` — Inngest side, no overlap).
+Committed `f19e402`, pushed as `f7e9fe8`.
+
+Deviations:
+- **BotID is header-based, not token-based — same RECONCILIATION I6 point as Task 17's
+  `placeOrderSchema`.** The plan's literal `placeOrder` imports `verifyHuman` from
+  `@/lib/turnstile` (`verifyHuman(token, ip): Promise<void>`, throws on failure) and treats it as
+  returning a boolean (`if (!(await verifyHuman(...)))`). Neither part matches: the real adapter
+  actually wired into every other action (confirmed against `auth/actions.ts`'s call sites) is
+  `@/lib/human.ts`'s `verifyHuman(ctx?: Pick<ActionContext,'ip'>): Promise<void>`, which reads an
+  `x-fake-bot` request header in fake mode and throws `AppError('BOT_CHECK_FAILED')` itself —
+  never returns a boolean. `src/lib/turnstile.ts` is dead code from an earlier, superseded design
+  (token + Cloudflare Turnstile siteverify) that nothing else in the repo calls. Used the real
+  `@/lib/human.ts` import and called it for its throw side effect (`await verifyHuman({ip:
+  requestIp})`), with no `if`/boolean check needed.
+- Test adaptation that follows from the above: the plan's "rejects a failed BotID token" test
+  passed a bad token string, which the real check has no concept of. Adapted it to mock
+  `next/headers`'s `headers()` (toggle an `x-fake-bot: '1'` header per test, the same technique
+  `tests/unit/lib/human.test.ts` already uses) and simulate a bot-detected request instead.
+- `OrderFulfilment`'s `pickupWarehouseId as string` / `deliveryZoneId as string` and the address
+  spread's `address!.field` non-null assertions in the plan's literal code are both lint errors
+  here: `no-unnecessary-type-assertion`/`non-nullable-type-assertion-style` prefer `!`, but
+  `no-non-null-assertion` forbids `!` outside `tests/**` (`src/**` keeps it on). Rewrote the
+  PICKUP/DELIVERY branch as an explicit `if (x === null) throw …` narrowing a local `const`
+  instead of asserting past the type checker.
+- Every other real-API cross-check (`createOrder`'s `CreateOrderInput`/`OrderFulfilment`/
+  `OrderAddressSnapshot`, `startPayment`'s `OrderAccessContext`, `assertPayerPhoneForMethod`'s
+  throw-returns-normalized-string shape, the fake provider's phone-suffix scripts from Task 8,
+  `STOCK_INSUFFICIENT`'s `{lines: [{variantId, requested, available}]}` meta from Task 2) already
+  matched the plan exactly — no other deviations.
+- No behavioural deviation from the plan's literal `placeOrder` order of operations (BotID →
+  session completeness → resolve method → `createOrder` → `startPayment`, order never rolled back
+  once created) — every test passed once the above were in place. Full suite confirmed green (47
+  files / 325 integration tests, 79 files / 438 unit tests).
+
+## Remaining tasks
+
+Task 20, 29–30 (and the DB-dependent halves of 21, 23–28) need `pnpm test:int` and/or a running
+dev server against the test DB. Task 22 (messages, no DB) is also still open. Continuing per the
+supervisor's instruction to proceed through the rest of Phase 3. Next: Task 20 (Order DTO and the
+customer-facing order and payment actions).
