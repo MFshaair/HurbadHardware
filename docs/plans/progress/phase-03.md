@@ -298,9 +298,26 @@ Deviations:
 - No behavioural deviation from the plan's literal `startPayment`/`applyProviderResult` logic —
   every test passed on the first full implementation attempt once the above were in place.
 
+## Task 10 — `pollPaymentStatus`, `reconcilePending`, `captureCodPayment` (HRN-83) — DONE
+
+`src/features/payments/service.ts`, `tests/integration/payments/poll-reconcile.test.ts`
+(10/10). Full gate green: 406 unit tests, 251 integration tests across 38 files, i18n:check ok
+(370 keys). Committed `04febf4`, pushed.
+
+Deviations:
+- Same `redis` → `kv` substitution already established in Tasks 8/12/13: the plan's throttle used
+  raw Upstash `redis.set(key, '1', {nx: true, ex: seconds})`; implemented as
+  `kv.setIfAbsent(pollKey(paymentId), '1', POLL_WINDOW_SECONDS)` against the `KeyValueStore`
+  abstraction in `src/lib/redis.ts`.
+- Tests reset the in-memory fake KV between cases with `resetMemoryKv()` (exported from
+  `@/lib/redis` for fake/test mode) instead of the plan's `redis.flushdb()`, since there is no
+  live Redis in the test environment.
+- No behavioural deviation from the plan's literal `pollPaymentStatus`/`reconcilePending`/
+  `captureCodPayment` logic — every test passed once the KV substitution was in place.
+
 ## Remaining tasks
 
-Tasks 10, 15, 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need `pnpm test:int`
+Tasks 15, 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need `pnpm test:int`
 and/or a running dev server against the test DB. Task 22 (messages, no DB) is also still open.
-Stopping here per the supervisor's instruction to finish the in-flight task and report, rather than
-starting Task 10 next.
+Continuing per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 15
+(`handleWebhook` and the four webhook route handlers).
