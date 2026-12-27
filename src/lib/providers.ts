@@ -27,6 +27,7 @@ export const storage: ObjectStorage = {
   presignUpload: (k, c, m) => getStorage().presignUpload(k, c, m),
   publicUrl: (k) => getStorage().publicUrl(k),
   put: (k, b, c) => getStorage().put(k, b, c),
+  get: (k) => getStorage().get(k),
   delete: (k) => getStorage().delete(k),
 };
 

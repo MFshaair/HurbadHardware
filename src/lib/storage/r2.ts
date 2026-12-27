@@ -38,6 +38,12 @@ export class R2Storage implements ObjectStorage {
     if (error) throw new Error(`failed to upload ${key}: ${error.message}`);
   }
 
+  async get(key: string): Promise<Buffer> {
+    const { data, error } = await this.client.storage.from(this.bucket).download(key);
+    if (error) throw new Error(`failed to download ${key}: ${error.message}`);
+    return Buffer.from(await data.arrayBuffer());
+  }
+
   async delete(key: string): Promise<void> {
     const { error } = await this.client.storage.from(this.bucket).remove([key]);
     if (error) throw new Error(`failed to delete ${key}: ${error.message}`);

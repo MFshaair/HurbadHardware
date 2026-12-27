@@ -956,8 +956,57 @@ pages added 44 new keys, nothing from this task).
 
 ## Remaining tasks
 
-Task 28 (frontend) and 29–30 (e2e, phase gate) remain. `pnpm build` is healthy again as of this
-task's merge — Tasks 24–28 can now be fully verified with the complete gate including `pnpm
-build`. Continuing per the supervisor's standing instruction to take the recommended option at
-routine decision points and keep going. Next: Task 28 (Invoice PDF — invoice.tsx and GET
-/api/invoices/[orderId]).
+## Task 28 — Invoice PDF: `invoice.tsx` and `GET /api/invoices/[orderId]` (HRN-101) — DONE
+
+`src/features/orders/invoice.tsx`, `src/app/api/invoices/[orderId]/route.ts`,
+`tests/integration/orders/invoice.test.ts` (6/6). Also: `src/lib/storage/{ports,r2}.ts`,
+`src/lib/providers.ts`, `tests/fakes/fake-storage.ts`, `tests/unit/lib/storage.test.ts` (new
+`get` method, see deviations). Full gate green including `pnpm build` (94 files/491 unit tests,
+54 files/359 integration tests, i18n:check 586 keys unchanged — this task adds no strings).
+Committed `55a1632`, no sibling push to merge, pushed directly.
+
+Deviations:
+- **`@react-pdf/renderer` was not a dependency at all.** Added it (`pnpm add @react-pdf/renderer`,
+  resolved to 4.9.2) — this phase's very first new runtime dependency rather than an adapted
+  call site, since the library genuinely didn't exist in `package.json` and nothing else in the
+  repo renders PDFs.
+- **Real capability gap found and fixed in the shared storage abstraction, not routed around.**
+  `ObjectStorage` (`src/lib/storage/ports.ts`) had `presignUpload`/`publicUrl`/`put`/`delete` but
+  no way to read an object's bytes back — and this task's entire "cache the rendered PDF, serve
+  it from storage on the next request" behaviour depends on exactly that. Added
+  `get(key: string): Promise<Buffer>` to the port interface, implemented it in `FakeStorage`
+  (returns from the existing in-memory map, throws `object not found: <key>` on a miss — the
+  route's own `try/catch` around `storage.get()` already expects a throw-on-miss semantics, per
+  the plan's literal "cached invoice missing, re-rendering" log line) and in `R2Storage` (real
+  Supabase Storage client's `.storage.from(bucket).download(key)`, converting the returned
+  `Blob` to a `Buffer` via `arrayBuffer()`). Added `get` to the `storage` convenience object in
+  `providers.ts` too (required once the interface grew the method). Added one small unit test
+  (`tests/unit/lib/storage.test.ts`) exercising the fake's new method both ways, matching the
+  file's existing one-assertion-per-behaviour style.
+- Dropped the plan's `getRequestContext()` for `resolveRequestContext()` (route file) and the
+  plan's `import 'server-only'` (invoice module) — same two substitutions as every prior task
+  that touched either.
+- Test: `createProduct` returns `Product` only — no destructurable `{variants}` at all (confirmed
+  again, same gap as Task 2) — fetched the created variant separately with
+  `db.productVariant.findFirstOrThrow({where: {productId: product.id}})`. `createOrderRow` → the
+  real `createOrder`; its `stock: {MGQ: 3}` map → plain `stock: 3`; its `guestToken` input key →
+  the real factory's `cartToken` (all three are the same established Task 2/5/15 adaptations,
+  not new findings this task — re-confirmed rather than assumed, since this is the first task in
+  a while to use `createProduct`'s `variants` option directly again).
+- Test: used the repo's established per-file `vi.mock('@/lib/action-context', () => ({
+  resolveRequestContext: async () => CTX }))` pattern (confirmed against `cart/actions.test.ts`,
+  `wishlist/queries.test.ts`) instead of the plan's proposed shared `mockRequestContext` helper in
+  `tests/integration/setup.ts` — no other integration test file uses such a helper, so adding one
+  only for this file would be an unnecessary new convention; the plan's own suggestion was framed
+  as optional ("mirroring how the other action tests provide `ActionContext`"), and the other
+  action tests mirror it by inlining the mock per file, not by sharing a helper.
+- No other behavioural deviation from the plan's literal invoice-document/caching/auth logic
+  (dual-currency line items, discount/loyalty/shipping/VAT breakdown, payment reference, warranty
+  footer, cache-only-when-paid, IDOR-safe `NOT_FOUND`) — every test passed once the above were in
+  place.
+
+## Remaining tasks
+
+Tasks 29–30 (e2e journeys, phase gate) remain — the last two tasks of Phase 3. `pnpm build` stays
+healthy. Continuing per the supervisor's standing instruction to take the recommended option at
+routine decision points and keep going. Next: Task 29 (E2E journeys 1–4).
