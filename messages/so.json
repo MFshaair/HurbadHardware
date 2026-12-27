@@ -256,8 +256,6 @@
     "unavailableCombination": "Lama heli karo",
     "askOnWhatsApp": "Ku weydii WhatsApp",
     "whatsappMessage": "Salaan Hurbad Hardware, waxaan doonayaa inaan wax ka weydiiyo {name} ({variant}). {url}",
-    "notifyMe": "I ogeysii",
-    "notifyMeSoon": "Digniinta alaabta waxay imanaysaa nooca xiga",
     "flashSale": "Iibka degdegga ah",
     "endsIn": "Wuxuu dhammaanayaa",
     "countdownDays": "{days}m {hours}:{minutes}",
@@ -410,5 +408,17 @@
       "description": "Taabo wadnaha alaab kasta si aad halkan ugu kaydiso.",
       "cta": "Fiiri alaabta"
     }
+  },
+  "stockAlert": {
+    "notifyMe": "I soo ogeysii",
+    "title": "Ii sheeg marka ay soo noqoto",
+    "description": "Waan kula soo xiriiri doonaa marka {product} mar kale la heli karo.",
+    "phone": "Lambarka taleefanka",
+    "email": "Cinwaanka iimaylka",
+    "contactHint": "Bixi lambar taleefan ama cinwaan iimayl.",
+    "submit": "I soo ogeysii",
+    "submitting": "Waa la kaydinayaa…",
+    "success": "Waa la diyaariyay — waan ku ogeysiin doonaa.",
+    "close": "Xir"
   }
 }

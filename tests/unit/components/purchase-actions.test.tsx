@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { PurchaseActions } from '@/components/catalog/purchase-actions';
 vi.mock('@/components/compare/compare-button', () => ({ CompareButton: () => <button>Compare</button> }));
 vi.mock('@/components/wishlist/wishlist-button', () => ({ WishlistButton: () => <button>Wishlist</button> }));
+vi.mock('@/components/catalog/stock-alert-dialog', () => ({
+  StockAlertDialog: () => <button>Notify me</button>,
+}));
 
 describe('PurchaseActions', () => {
   it('uses the configured support number and includes product context for an out-of-stock variant', () => {
@@ -13,8 +16,6 @@ describe('PurchaseActions', () => {
         messages={{
           catalog: {
             whatsappMessage: 'Ask about {name} ({variant}): {url}',
-            notifyMeSoon: 'Coming soon',
-            notifyMe: 'Notify me',
             askOnWhatsApp: 'Ask on WhatsApp',
           },
         }}
@@ -34,7 +35,7 @@ describe('PurchaseActions', () => {
         />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByRole('button', { name: 'Notify me' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Notify me' })).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Ask on WhatsApp' });
     expect(link).toHaveAttribute('href', expect.stringContaining('https://wa.me/252611111111?text='));
     expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain(
