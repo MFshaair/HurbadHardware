@@ -1,0 +1,19 @@
+{
+  "id": "evt_test_1",
+  "object": "event",
+  "type": "checkout.session.completed",
+  "data": {
+    "object": {
+      "id": "cs_test_1",
+      "object": "checkout.session",
+      "status": "complete",
+      "payment_status": "paid",
+      "amount_total": 129900,
+      "currency": "usd",
+      "payment_intent": "pi_test_1",
+      "client_reference_id": "pay_test_1",
+      "metadata": { "paymentId": "pay_test_1", "orderNumber": "HH-260910-ABCDE" },
+      "customer_details": { "email": "buyer@example.com", "phone": "+252612345678", "name": "Cali Xasan" }
+    }
+  }
+}
