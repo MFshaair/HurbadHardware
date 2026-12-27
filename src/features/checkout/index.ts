@@ -1,4 +1,12 @@
-export { getCheckoutState, loadOrCreateSession, sessionAddress, type CheckoutContext } from './service';
+export {
+  getCheckoutState,
+  loadOrCreateSession,
+  saveContact,
+  saveDelivery,
+  savePayment,
+  sessionAddress,
+  type CheckoutContext,
+} from './service';
 export type {
   AddressDTO,
   AddressInput,
@@ -14,3 +22,9 @@ export {
   saveCheckoutDeliverySchema,
   saveCheckoutPaymentSchema,
 } from './schemas';
+export {
+  getCheckoutState as getCheckoutStateAction,
+  saveCheckoutContact,
+  saveCheckoutDelivery,
+  saveCheckoutPayment,
+} from './actions';
