@@ -601,8 +601,43 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 22–28 (frontend) and 29–30 (e2e, phase gate) remain. Task 22 (messages, no DB) can proceed
-immediately; Tasks 23–28 need a running dev server for full manual verification in addition to
-`pnpm test:int`/`pnpm typecheck`/`pnpm build`. Continuing per the supervisor's instruction to
-proceed through the rest of Phase 3. Next: Task 22 (messages for checkout/payment/order, en+so,
-and the payment logos).
+## Task 22 — Messages for checkout, payment and order (en+so) and the payment logos (HRN-95) — DONE
+
+`messages/{en,so}.json` (+130 keys each, 397 → 527), `messages/GLOSSARY.md`,
+`public/payment-logos/{evc-plus,cod}.svg`, `tests/unit/i18n/checkout-messages.test.ts` (3/3).
+Full gate green after merging one more Phase 4 sibling push (Inngest cron wiring for currency
+refresh, reservation expiry, loyalty expiry, payment reconciliation — no overlap). Committed
+`a7dd544`, pushed as `a3b9376`.
+
+Deviations:
+- **Caught before shipping: Step 3d would have overwritten five already-live assets.** The
+  footer (`src/components/layout/footer.tsx`, built in an earlier phase) already renders
+  `/payment-logos/{evc,edahab,mpesa,telebirr,visa,mastercard}.svg` at a fixed 80×28 with its own
+  outlined-wordmark style, and `evc` (not `evc-plus`) is its key for EVC Plus — a different name
+  from this task's set. Writing the plan's literal 64×40 colour-block template over
+  `edahab.svg`/`mpesa.svg`/`telebirr.svg`/`visa.svg`/`mastercard.svg` would have silently changed
+  what the footer already displays, since those five filenames are shared between the two
+  consumers. Caught this via `git status` showing them as **modified**, not new, right after
+  writing all seven — restored the five pre-existing files with `git checkout HEAD --`, and
+  created only the two that didn't already exist (`evc-plus.svg`, `cod.svg`, neither clashing
+  with the footer's `evc` key) in the *existing* 80×28 outlined-wordmark style instead of the
+  plan's template, so the full set of seven is visually consistent for whichever later task
+  (24–26) wires them into the checkout payment-method picker.
+- `messages/GLOSSARY.md`: the plan's Step 3c proposes a second table; six of its eleven rows
+  (Checkout, Delivery, Pickup, Payment, Refund — plus Order, not in the plan's own list but
+  already present) duplicate entries already in the single existing table with identical
+  translations. Appended only the five genuinely new terms (Cash on delivery, Order number,
+  Total charged, Points, Invoice, Landmark) to the existing table instead of adding a duplicate
+  second one.
+- No deviation in the message content itself — every `checkout`/`payment`/`order` key, and the
+  `PaymentMethod`/`PaymentStatus`/`OrderStatus` enum-keyed sub-objects, matched the real Prisma
+  enums exactly (cross-checked against `schema.prisma` before adding), so the JSON blocks were
+  added verbatim from the plan. Full suite confirmed green (49 files / 336 integration tests, 81
+  files / 446 unit tests, i18n:check 527 keys).
+
+## Remaining tasks
+
+Tasks 23–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 23–28 need a running dev server
+for full manual verification in addition to `pnpm test:int`/`pnpm typecheck`/`pnpm build`.
+Continuing per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 23
+(checkout shell — layout, page, CheckoutStepper, OrderSummary, ContactStep).
