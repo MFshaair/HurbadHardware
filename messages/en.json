@@ -605,6 +605,14 @@
       "keep": "Keep my order",
       "done": "Your order has been cancelled."
     },
-    "invoiceTitle": "Invoice"
+    "invoiceTitle": "Invoice",
+    "timeline": { "empty": "No updates yet" },
+    "shipmentStatus": {
+      "PICKED_UP": "Picked up",
+      "IN_TRANSIT": "In transit",
+      "OUT_FOR_DELIVERY": "Out for delivery",
+      "DELIVERED": "Delivered",
+      "FAILED_ATTEMPT": "Delivery attempt failed"
+    }
   }
 }

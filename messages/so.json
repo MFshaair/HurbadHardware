@@ -616,6 +616,14 @@
       "keep": "Sii hay dalabkayga",
       "done": "Dalabkaaga waa la joojiyay."
     },
-    "invoiceTitle": "Qaansheegasho"
+    "invoiceTitle": "Qaansheegasho",
+    "timeline": { "empty": "Wax cusbooneysiin ah ma jiraan" },
+    "shipmentStatus": {
+      "PICKED_UP": "Waa la qaaday",
+      "IN_TRANSIT": "Waa socdaal",
+      "OUT_FOR_DELIVERY": "Waa la keenayaa",
+      "DELIVERED": "Waa la gaarsiiyay",
+      "FAILED_ATTEMPT": "Isku daygii gaarsiinta wuu fashilmay"
+    }
   }
 }
