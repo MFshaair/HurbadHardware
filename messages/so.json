@@ -625,5 +625,16 @@
       "DELIVERED": "Waa la gaarsiiyay",
       "FAILED_ATTEMPT": "Isku daygii gaarsiinta wuu fashilmay"
     }
+  },
+  "track": {
+    "title": "Raac dalabkaaga",
+    "subtitle": "Geli lambarka dalabka iyo taleefanka aad ku isticmaashay bixinta.",
+    "orderNumber": "Lambarka dalabka",
+    "phone": "Taleefan",
+    "submit": "Raac dalabka",
+    "tracking": "Waa la raadinayaa…",
+    "resultTitle": "Xaaladda dalabka",
+    "maskedPhone": "Taleefan {phone}",
+    "itemCount": "{count, plural, one {# shay} other {# shay}}"
   }
 }

@@ -614,5 +614,16 @@
       "DELIVERED": "Delivered",
       "FAILED_ATTEMPT": "Delivery attempt failed"
     }
+  },
+  "track": {
+    "title": "Track your order",
+    "subtitle": "Enter your order number and the phone number used at checkout.",
+    "orderNumber": "Order number",
+    "phone": "Phone",
+    "submit": "Track order",
+    "tracking": "Tracking…",
+    "resultTitle": "Order status",
+    "maskedPhone": "Phone {phone}",
+    "itemCount": "{count, plural, one {# item} other {# items}}"
   }
 }
