@@ -20,4 +20,12 @@ export {
   requiresPayerPhone,
   toProviderMsisdn,
 } from './phone-rules';
-export { applyProviderResult, startPayment, type ProviderResult, type StartPaymentResult } from './service';
+export {
+  applyProviderResult,
+  captureCodPayment,
+  pollPaymentStatus,
+  reconcilePending,
+  startPayment,
+  type ProviderResult,
+  type StartPaymentResult,
+} from './service';

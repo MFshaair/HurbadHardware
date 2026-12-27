@@ -1,13 +1,21 @@
-import type { CurrencyCode, Locale, PaymentMethod, PaymentStatus } from '@prisma/client';
+import type {
+  CurrencyCode,
+  Locale,
+  OrderStatus,
+  Payment,
+  PaymentMethod,
+  PaymentStatus,
+} from '@prisma/client';
 import { db, type Tx } from '@/lib/db';
 import { appUrl } from '@/lib/env';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import { kv } from '@/lib/redis';
 import { extendReservations, getReservationMinutes, reReserveExpired } from '@/features/inventory';
 import { assertOrderAccess, transition, type OrderAccessContext } from '@/features/orders';
 import { assertMethodAvailable } from './availability';
 import { assertPayerPhoneForMethod, maskPhone } from './phone-rules';
-import { getProviderForMethod, providerNameForMethod } from './registry';
+import { getProvider, getProviderForMethod, providerNameForMethod } from './registry';
 import { OPEN_PAYMENT_STATUSES, isTerminalPaymentStatus } from './state-machine';
 import type { InitiatePaymentInput } from './ports';
 
@@ -305,4 +313,130 @@ export async function applyProviderResult(
       note: `payment ${result.status} (${source})`,
     });
   }
+}
+
+const POLL_WINDOW_SECONDS = 3;
+const pollKey = (paymentId: string) => `paypoll:${paymentId}`;
+
+/** 05 §6 — client-driven poll, throttled to one provider query every 3 s per payment. */
+export async function pollPaymentStatus(
+  paymentId: string,
+  access: OrderAccessContext,
+): Promise<{ status: PaymentStatus; orderNumber: string; orderStatus: OrderStatus }> {
+  const payment = await db.payment.findUnique({
+    where: { id: paymentId },
+    include: {
+      order: { select: { id: true, orderNumber: true, status: true, userId: true, guestToken: true } },
+    },
+  });
+  if (!payment) throw new AppError('PAYMENT_NOT_FOUND', 'Payment not found', { paymentId }, 404);
+  assertOrderAccess(payment.order, access);
+
+  if (!isTerminalPaymentStatus(payment.status)) {
+    const fresh = await kv.setIfAbsent(pollKey(paymentId), '1', POLL_WINDOW_SECONDS);
+    if (fresh) {
+      const provider = getProvider(payment.provider);
+      const status = await provider.queryStatus({
+        id: payment.id,
+        providerRef: payment.providerRef,
+        providerRequestId: payment.providerRequestId,
+      });
+      if (status.status !== 'UNKNOWN') {
+        await applyProviderResult(
+          paymentId,
+          {
+            status: status.status,
+            amountMinor: status.amountMinor,
+            currency: status.currency,
+            providerRef: status.providerRef,
+          },
+          'query',
+        );
+      }
+    }
+  }
+
+  const after = await db.payment.findUniqueOrThrow({
+    where: { id: paymentId },
+    include: { order: { select: { orderNumber: true, status: true } } },
+  });
+  return { status: after.status, orderNumber: after.order.orderNumber, orderStatus: after.order.status };
+}
+
+/**
+ * 05 §6 reconcilePending — Inngest cron `payments/reconcile` (registered in Phase 4).
+ * PENDING payments older than 5 minutes: ask the provider; if it still says UNKNOWN and the
+ * payment window has closed, expire it.
+ */
+export async function reconcilePending(now = new Date()): Promise<{ checked: number; converged: number }> {
+  const cutoff = new Date(now.getTime() - 5 * 60_000);
+  const pending = await db.payment.findMany({
+    where: { status: { in: ['INITIATED', 'PENDING'] }, createdAt: { lt: cutoff } },
+    take: 200,
+  });
+  let converged = 0;
+  for (const payment of pending) {
+    try {
+      const status = await getProvider(payment.provider).queryStatus({
+        id: payment.id,
+        providerRef: payment.providerRef,
+        providerRequestId: payment.providerRequestId,
+      });
+      if (status.status === 'UNKNOWN' || status.status === 'PENDING') {
+        if (payment.expiresAt !== null && payment.expiresAt.getTime() < now.getTime()) {
+          await applyProviderResult(
+            payment.id,
+            { status: 'EXPIRED', failureCode: 'EXPIRED', failureMessage: 'No provider result before expiry' },
+            'query',
+          );
+          converged += 1;
+        }
+        continue;
+      }
+      await applyProviderResult(
+        payment.id,
+        {
+          status: status.status,
+          amountMinor: status.amountMinor,
+          currency: status.currency,
+          providerRef: status.providerRef,
+        },
+        'query',
+      );
+      converged += 1;
+    } catch (e) {
+      logger.error('reconcile failed for payment', { paymentId: payment.id, err: e });
+    }
+  }
+  return { checked: pending.length, converged };
+}
+
+/** 05 §5.5 — staff capture at delivery/collection; also called by `transition()` on DELIVERED. */
+export async function captureCodPayment(input: { orderId: string; actorId: string }): Promise<Payment> {
+  const payment = await db.payment.findFirst({
+    where: { orderId: input.orderId, method: 'COD', status: { in: ['INITIATED', 'PENDING'] } },
+  });
+  if (!payment)
+    throw new AppError(
+      'PAYMENT_NOT_FOUND',
+      'No open cash-on-delivery payment for this order',
+      { orderId: input.orderId },
+      404,
+    );
+  const now = new Date();
+  const updated = await db.payment.update({
+    where: { id: payment.id },
+    data: {
+      status: 'SUCCEEDED',
+      succeededAt: now,
+      receiptNumber: `COD-${payment.id.slice(-6).toUpperCase()}`,
+    },
+  });
+  await db.order.update({ where: { id: input.orderId }, data: { paidAt: now } });
+  logger.info('COD payment captured', {
+    orderId: input.orderId,
+    paymentId: payment.id,
+    actorId: input.actorId,
+  });
+  return updated;
 }
