@@ -279,7 +279,7 @@ export async function warehouseByCode(code: string): Promise<Warehouse> {
 /** Persisted order row, bypassing the real `createOrder` transaction — for tests of later stages (Tasks 6+). */
 export async function createOrder(input: {
   status: OrderStatus;
-  userId?: string;
+  userId?: string | null;
   cartToken?: string;
   country?: CountryCode;
   currency?: CurrencyCode;
@@ -287,6 +287,10 @@ export async function createOrder(input: {
   totalMinor?: number;
   fulfilmentType?: 'DELIVERY' | 'PICKUP';
   items?: { variantId: string; quantity: number; unitPriceUsdCents: number }[];
+  contactPhone?: string;
+  contactEmail?: string | null;
+  whatsappOptIn?: boolean;
+  paidAt?: Date | null;
 }): Promise<Order> {
   const country = input.country ?? 'SO';
   const warehouse = await db.warehouse.findFirstOrThrow({
@@ -330,7 +334,10 @@ export async function createOrder(input: {
       totalUsdCents: total,
       totalMinor: input.totalMinor ?? total,
       contactName: 'Test Customer',
-      contactPhone: '+252612345678',
+      contactPhone: input.contactPhone ?? '+252612345678',
+      contactEmail: input.contactEmail,
+      whatsappOptIn: input.whatsappOptIn ?? false,
+      paidAt: input.paidAt,
       fulfilmentType: input.fulfilmentType ?? 'DELIVERY',
       warehouseId: warehouse.id,
       statusHistory: { create: { from: null, to: input.status } },

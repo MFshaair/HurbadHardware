@@ -1,12 +1,20 @@
-import { Prisma } from '@prisma/client';
+import {
+  Prisma,
+  type Locale,
+  type NotificationChannel,
+  type NotificationStatus,
+  type NotificationTemplateKey,
+} from '@prisma/client';
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { inngest } from '@/lib/inngest/client';
 import { notificationRequestedSchema, type NotificationRequestedData } from '@/lib/inngest/events';
 import { AppError } from '@/lib/errors';
-import { TEMPLATES } from './templates';
+import { getMessageChannel } from '@/lib/providers';
+import { EMAIL_EXCLUDED, EMAIL_ONLY, TEMPLATES } from './templates';
 
 export type RequestNotificationInput = NotificationRequestedData;
+export type DispatchInput = NotificationRequestedData;
 
 /**
  * Phase 4: still inserts the durable `NotificationLog(QUEUED)` row from the Phase 3 stub (relied
@@ -49,4 +57,217 @@ export async function requestNotification(input: RequestNotificationInput): Prom
 
   // `id` = Inngest idempotency key: the same dedupeKey sent twice within 24h is deduplicated by Inngest too.
   await inngest.send({ name: 'notification/requested', data, id: data.dedupeKey });
+}
+
+export interface Recipient {
+  userId: string | null;
+  phone: string | null;
+  email: string | null;
+  locale: Locale;
+  whatsappOptIn: boolean;
+  smsOptIn: boolean;
+  emailOptIn: boolean;
+  preferredChannel: NotificationChannel;
+}
+
+/**
+ * Recipient resolution order: explicit user → order snapshot (guests) → bare phone/email on the event.
+ * A bare phone/email recipient is treated as opted-in for the channel it supplies (they gave us that
+ * contact for this purpose); WhatsApp for a guest requires the order's snapshotted consent (06 §6).
+ */
+export async function resolveRecipient(input: DispatchInput): Promise<Recipient> {
+  if (input.userId) {
+    const u = await db.user.findUnique({
+      where: { id: input.userId },
+      select: {
+        id: true,
+        phone: true,
+        email: true,
+        locale: true,
+        whatsappOptIn: true,
+        smsOptIn: true,
+        emailOptIn: true,
+        preferredChannel: true,
+      },
+    });
+    if (u) {
+      return {
+        userId: u.id,
+        phone: input.phone ?? u.phone,
+        email: input.email ?? u.email,
+        // input.locale is required by notificationRequestedSchema; u.locale is never reached.
+        locale: input.locale,
+        whatsappOptIn: u.whatsappOptIn,
+        smsOptIn: u.smsOptIn,
+        emailOptIn: u.emailOptIn,
+        preferredChannel: u.preferredChannel,
+      };
+    }
+  }
+  if (input.orderId) {
+    const o = await db.order.findUnique({
+      where: { id: input.orderId },
+      select: { userId: true, contactPhone: true, contactEmail: true, locale: true, whatsappOptIn: true },
+    });
+    if (o && !o.userId) {
+      return {
+        userId: null,
+        phone: input.phone ?? o.contactPhone,
+        email: input.email ?? o.contactEmail,
+        locale: input.locale,
+        whatsappOptIn: o.whatsappOptIn,
+        smsOptIn: true,
+        emailOptIn: true,
+        preferredChannel: o.whatsappOptIn ? 'WHATSAPP' : 'SMS',
+      };
+    }
+  }
+  return {
+    userId: null,
+    phone: input.phone ?? null,
+    email: input.email ?? null,
+    locale: input.locale,
+    whatsappOptIn: Boolean(input.phone),
+    smsOptIn: Boolean(input.phone),
+    emailOptIn: Boolean(input.email),
+    preferredChannel: input.phone ? 'WHATSAPP' : 'EMAIL',
+  };
+}
+
+const DEFAULT_ORDER: readonly NotificationChannel[] = ['WHATSAPP', 'SMS', 'EMAIL'];
+
+export function buildChannelChain(
+  recipient: Pick<Recipient, 'phone' | 'email' | 'whatsappOptIn' | 'smsOptIn' | 'emailOptIn'>,
+  templateKey: NotificationTemplateKey,
+  preferred: NotificationChannel,
+  channelOverride?: NotificationChannel,
+): NotificationChannel[] {
+  const can = (c: NotificationChannel): boolean => {
+    switch (c) {
+      case 'WHATSAPP':
+        return (
+          Boolean(recipient.phone) && recipient.whatsappOptIn && TEMPLATES[templateKey].whatsapp !== null
+        );
+      case 'SMS':
+        return Boolean(recipient.phone) && recipient.smsOptIn;
+      case 'EMAIL':
+        return Boolean(recipient.email) && recipient.emailOptIn && TEMPLATES[templateKey].email !== null;
+    }
+  };
+  if (channelOverride) return can(channelOverride) ? [channelOverride] : [];
+  if (EMAIL_ONLY.has(templateKey)) return can('EMAIL') ? ['EMAIL'] : [];
+  const ordered = [preferred, ...DEFAULT_ORDER].filter((c, i, arr) => arr.indexOf(c) === i);
+  return ordered.filter((c) => !(c === 'EMAIL' && EMAIL_EXCLUDED.has(templateKey))).filter(can);
+}
+
+/**
+ * Renders and sends one notification through the channel chain of 06 §2 and records exactly one
+ * NotificationLog row keyed by dedupeKey. Safe to call twice: the unique dedupeKey short-circuits.
+ *
+ * Invoice-PDF attachment (06 §2's paid ORDER_CONFIRMED email) is deferred: Phase 3 Task 28
+ * (`src/features/orders/invoice.tsx`, `renderInvoicePdf`) has not landed yet in this branch, so
+ * there is nothing to import. Wire it in once that task ships.
+ */
+export async function dispatch(
+  input: DispatchInput,
+): Promise<{ status: NotificationStatus; channel: NotificationChannel | null }> {
+  const existing = await db.notificationLog.findUnique({
+    where: { dedupeKey: input.dedupeKey },
+    select: { status: true, channel: true },
+  });
+  if (existing && existing.status !== 'QUEUED') return { status: existing.status, channel: existing.channel };
+
+  const recipient = await resolveRecipient(input);
+  const locale = input.locale;
+  const chain = buildChannelChain(
+    recipient,
+    input.templateKey,
+    recipient.preferredChannel,
+    input.channelOverride,
+  );
+
+  const upsert = async (data: {
+    channel: NotificationChannel;
+    recipient: string;
+    status: NotificationStatus;
+    providerMessageId?: string | null;
+    error?: string | null;
+    sentAt?: Date | null;
+  }) => {
+    await db.notificationLog.upsert({
+      where: { dedupeKey: input.dedupeKey },
+      create: {
+        dedupeKey: input.dedupeKey,
+        userId: recipient.userId,
+        templateKey: input.templateKey,
+        locale,
+        payload: input.vars,
+        ...data,
+      },
+      update: data,
+    });
+  };
+
+  if (chain.length === 0) {
+    logger.warn('no notification channel available', {
+      templateKey: input.templateKey,
+      dedupeKey: input.dedupeKey,
+    });
+    await upsert({
+      channel: recipient.email ? 'EMAIL' : 'SMS',
+      recipient: recipient.email ?? recipient.phone ?? '',
+      status: 'SKIPPED',
+    });
+    return { status: 'SKIPPED', channel: null };
+  }
+
+  let lastChannel: NotificationChannel | undefined;
+  let lastError = '';
+
+  for (const channel of chain) {
+    const to = addressFor(channel, recipient);
+    const result = await getMessageChannel(channel).send({
+      to,
+      locale,
+      templateKey: input.templateKey,
+      vars: input.vars,
+      dedupeKey: input.dedupeKey,
+      channel,
+    });
+    if (result.status === 'SENT') {
+      await upsert({
+        channel,
+        recipient: to,
+        status: 'SENT',
+        providerMessageId: result.providerMessageId ?? null,
+        error: null,
+        sentAt: new Date(),
+      });
+      return { status: 'SENT', channel };
+    }
+    lastChannel = channel;
+    lastError = result.error ?? 'send failed';
+    logger.warn('notification channel failed, trying next', {
+      channel,
+      templateKey: input.templateKey,
+      dedupeKey: input.dedupeKey,
+      error: lastError,
+    });
+  }
+
+  if (lastChannel === undefined) {
+    // Unreachable: chain.length === 0 already returned above, so the loop ran at least once.
+    return { status: 'FAILED', channel: null };
+  }
+  const to = addressFor(lastChannel, recipient);
+  await upsert({ channel: lastChannel, recipient: to, status: 'FAILED', error: lastError });
+  logger.error('all notification channels failed', {
+    templateKey: input.templateKey,
+    dedupeKey: input.dedupeKey,
+  });
+  return { status: 'FAILED', channel: lastChannel };
+}
+
+function addressFor(channel: NotificationChannel, recipient: Pick<Recipient, 'phone' | 'email'>): string {
+  return (channel === 'EMAIL' ? recipient.email : recipient.phone) ?? '';
 }
