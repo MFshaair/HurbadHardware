@@ -636,5 +636,57 @@
     "resultTitle": "Xaaladda dalabka",
     "maskedPhone": "Taleefan {phone}",
     "itemCount": "{count, plural, one {# shay} other {# shay}}"
+  },
+  "account": {
+    "title": "Akoonkayga",
+    "nav": {
+      "label": "Qaybaha akoonka",
+      "overview": "Guudmar",
+      "orders": "Dalabyada",
+      "addresses": "Cinwaannada",
+      "wishlist": "Liiska rabitaanka",
+      "loyalty": "Dhaqso-abaalmarin",
+      "notifications": "Ogeysiisyada",
+      "settings": "Dejinta"
+    },
+    "overview": {
+      "orders": "Dalabyo la sameeyay",
+      "points": "Dhibcaha abaalmarinta",
+      "viewOrders": "Eeg dhammaan dalabyada",
+      "viewLoyalty": "Eeg diiwaanka",
+      "recentOrders": "Dalabyadii ugu dambeeyay",
+      "noOrders": "Wali wax dalab ah ma aadan samayn."
+    },
+    "orders": {
+      "title": "Dalabyada",
+      "itemCount": "{count, plural, one {# shay} other {# shay}}",
+      "emptyTitle": "Weli dalab ma aadan samayn.",
+      "emptyBody": "Marka aad wax iibsato halkan ayay ka soo muuqan doontaa.",
+      "emptyCta": "Bilow dukaameysiga",
+      "items": "Alaabta",
+      "quantity": "× {count}",
+      "totals": "Wadarta",
+      "subtotal": "Wadarta hoose",
+      "discount": "Qiimo-dhimis",
+      "loyalty": "Dhibcaha abaalmarinta",
+      "shipping": "Gaarsiin",
+      "tax": "VAT waa ku jira",
+      "total": "Wadarta",
+      "invoice": "Soo dejiso qaansheegta",
+      "delivery": "Cinwaanka gaarsiinta",
+      "pickup": "Goobta laga qaato",
+      "timeline": "Jadwalka",
+      "serials": "Lambarrada taxanaha: {serials}",
+      "warranty": "Dammaanad {months} bilood",
+      "cancel": "Jooji dalabka",
+      "cancelTitle": "Ma joojinaysaa dalabkan?",
+      "cancelBody": "Noo sheeg sababta. Lacag kasta oo aad bixisay waa laguu celin doonaa.",
+      "reason": "Sababta",
+      "keep": "Hay dalabka",
+      "confirmCancel": "Xaqiiji joojinta",
+      "previousPage": "Bogga hore",
+      "nextPage": "Bogga xiga",
+      "pageOf": "Bogga {page} ee {pageCount}"
+    }
   }
 }

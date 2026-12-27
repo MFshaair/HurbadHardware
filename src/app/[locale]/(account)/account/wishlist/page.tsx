@@ -36,7 +36,7 @@ export default async function WishlistPage({ params }: Props) {
 
   return (
     <section>
-      <h1 className="mb-6 font-display text-2xl font-semibold text-foreground">{t('title')}</h1>
+      <h2 className="mb-6 font-display text-2xl font-semibold text-foreground">{t('title')}</h2>
       {products.length === 0 ? (
         <EmptyState
           title={t('empty.title')}

@@ -294,10 +294,61 @@ integration across 53 files, 542 i18n keys).
   invented `account` namespace); kebab-case files per RECONCILIATION A7; real Tailwind utility
   classes with `dark:` variants. Added only a new top-level `track` namespace to both locale files.
 
+## Tasks 18+19 — Account layout/overview, orders list/detail/cancel (HRN-122, HRN-123) — DONE
+
+`src/components/account/{account-nav,order-list,order-detail,cancel-order-button}.tsx`,
+`src/app/[locale]/(account)/layout.tsx`, `(account)/account/page.tsx`,
+`(account)/account/orders/page.tsx`, `(account)/account/orders/[orderNumber]/page.tsx`.
+Committed `8c764ba`, merged with the sibling's concurrent Phase 3 commits (DeliveryStep/
+AddressForm/PickupPicker, then PaymentMethodPicker/LoyaltySlider/PaymentStep/ReviewStep/
+PayClient) — no overlap, clean fast-forwards each time. Pushed.
+
+- `getLoyaltySummary`, `listMyOrders`, `getOrder`/`cancelMyOrder` (IDOR-checked via
+  `assertOrderAccess`) and the `OrderSummaryDTO`/`OrderDetailDTO` types all already existed from
+  earlier tasks/the sibling's Phase 3 work — reused as-is, no invented `getOrderDetail` wrapper.
+  `order-detail.tsx`'s page calls `getOrder` (the real Server Action) directly rather than a
+  separate DB ownership check, since `assertOrderAccess` already 404s both "doesn't exist" and
+  "isn't yours" the same way.
+- `Button` has no `destructive` variant in this app (only primary/ink/outline/ghost/whatsapp) —
+  the cancel-confirm button uses `variant="primary"` with a `bg-danger` override.
+- No reusable `Pagination` component exists anywhere (only unused shadcn primitives) — built a
+  small inline pager in the orders list page instead of a new shared component.
+- `OrderDetail` is an async Server Component (not `'use client'` like the plan assumed) so it can
+  resolve item image URLs via `storage.publicUrl()` directly; only `CancelOrderButton` and the
+  already-client `OrderTimeline` are client children of it.
+- Two `no-restricted-syntax` (literal JSX text) fixes: date/item-count and pickup name/city are
+  JS-joined strings instead of literal `·`/`,` separators in JSX; order quantity (`× N`) is now a
+  real `account.orders.quantity` message key.
+- Minor pre-existing fix: `wishlist/page.tsx`'s own `<h1>` demoted to `<h2>`, since it's now
+  nested under the new `(account)` layout's `<h1>`.
+
+**Real build-breaking bug found and fixed, unrelated to this task's own code but blocking
+`pnpm build` for the whole app** (discovered because this is the first task in the phase that
+needed to run it): `@/features/orders` and `@/features/users` are barrel modules re-exporting
+both `'use server'` actions (`actions.ts`) and plain server-only service code (`service.ts`,
+which pulls in `next/headers` via the cart feature, or `crypto`/`twilio` via notifications).
+Next's RSC client-boundary webpack check evaluates a *whole barrel* for any `'use client'`
+importer — only a file whose own top literally carries `'use server'` gets the
+server-reference-stub treatment, not a re-export reached through an intermediate barrel.
+`track-form.tsx` (Task 17) importing `trackOrderPublic` from the barrel, `cancel-order-button.tsx`
+(this task) importing `cancelMyOrder` from it, and the pre-existing `country-switcher.tsx`
+importing `setCountryPreference` from the `@/features/users` barrel (broken by Task 13 adding
+`service.ts`'s Node-builtin-importing code to that same barrel) all failed `pnpm build` with
+"next/headers in a Client Component" / "Module not found: net/tls/fs" errors. Fixed by importing
+the actions directly from `@/features/orders/actions` / `@/features/users/actions` in all three
+client components, and updating the two affected unit tests' `vi.mock` paths to match. Grepped
+the whole codebase for any other `'use client'` file with a *value* (not type-only) import from
+either barrel — found none; confirmed clean with a full `pnpm build` (30/30 static pages).
+
+Full gate green: typecheck, lint, 485 unit tests, 353 integration tests (53 files), i18n:check
+(586 keys, both locales), and a full production build.
+
 ## Remaining tasks
 
-Tasks 18–29 of `docs/plans/phase-04-notifications-account.md` (account layout/overview, account
-orders list/detail/cancel, address book, profile settings incl. phone-change OTP and notification
-prefs, delete-account flow in settings, loyalty page, reviews backend+UI, Q&A feature+UI, e2e
-journeys 6–8, final phase gate). Continuing in order; will flag the pending invoice-attachment
-follow-up again once Task 28 (sibling's Phase 3 scope) ships.
+Tasks 20–29 of `docs/plans/phase-04-notifications-account.md` (address book, profile settings
+incl. phone-change OTP and notification prefs, delete-account flow in settings, loyalty page,
+reviews backend+UI, Q&A feature+UI, e2e journeys 6–8, final phase gate). Continuing in order; will
+flag the pending invoice-attachment follow-up again once Task 28 (sibling's Phase 3 scope) ships.
+Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
+from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
+directly, not the barrel, or `pnpm build` will break the same way again.

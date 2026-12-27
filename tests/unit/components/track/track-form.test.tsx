@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import messages from '../../../../messages/en.json';
 
 const trackOrderPublic = vi.fn<(...args: unknown[]) => unknown>();
-vi.mock('@/features/orders', () => ({
+vi.mock('@/features/orders/actions', () => ({
   trackOrderPublic: (...args: unknown[]) => trackOrderPublic(...args),
 }));
 

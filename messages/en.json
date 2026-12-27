@@ -625,5 +625,57 @@
     "resultTitle": "Order status",
     "maskedPhone": "Phone {phone}",
     "itemCount": "{count, plural, one {# item} other {# items}}"
+  },
+  "account": {
+    "title": "My account",
+    "nav": {
+      "label": "Account sections",
+      "overview": "Overview",
+      "orders": "Orders",
+      "addresses": "Addresses",
+      "wishlist": "Wishlist",
+      "loyalty": "Loyalty",
+      "notifications": "Notifications",
+      "settings": "Settings"
+    },
+    "overview": {
+      "orders": "Orders placed",
+      "points": "Loyalty points",
+      "viewOrders": "View all orders",
+      "viewLoyalty": "View ledger",
+      "recentOrders": "Recent orders",
+      "noOrders": "You haven't placed any orders yet."
+    },
+    "orders": {
+      "title": "Orders",
+      "itemCount": "{count, plural, one {# item} other {# items}}",
+      "emptyTitle": "You have not placed an order yet.",
+      "emptyBody": "When you buy something it will appear here.",
+      "emptyCta": "Start shopping",
+      "items": "Items",
+      "quantity": "× {count}",
+      "totals": "Totals",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "loyalty": "Loyalty points",
+      "shipping": "Delivery",
+      "tax": "VAT included",
+      "total": "Total",
+      "invoice": "Download invoice",
+      "delivery": "Delivery address",
+      "pickup": "Pickup location",
+      "timeline": "Timeline",
+      "serials": "Serial numbers: {serials}",
+      "warranty": "{months} months warranty",
+      "cancel": "Cancel order",
+      "cancelTitle": "Cancel this order?",
+      "cancelBody": "Tell us why. Any payment you made will be refunded.",
+      "reason": "Reason",
+      "keep": "Keep order",
+      "confirmCancel": "Confirm cancellation",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "pageOf": "Page {page} of {pageCount}"
+    }
   }
 }
