@@ -16,7 +16,7 @@ import { logger } from '@/lib/logger';
 import { convertUsdCents } from '@/lib/money';
 import { kv } from '@/lib/redis';
 import { extendReservations, getReservationMinutes, reReserveExpired } from '@/features/inventory';
-import { assertOrderAccess, transition, type OrderAccessContext } from '@/features/orders';
+import { assertOrderAccess, isOrderOwner, transition, type OrderAccessContext } from '@/features/orders';
 import { assertMethodAvailable } from './availability';
 import { assertPayerPhoneForMethod, maskPhone } from './phone-rules';
 import { getProvider, getProviderForMethod, providerNameForMethod } from './registry';
@@ -689,4 +689,35 @@ export async function markRefundManual(input: {
   await settleRefund(updated);
   logger.info('manual refund recorded', { refundId: input.refundId, actorId: input.actorId });
   return db.refund.findUniqueOrThrow({ where: { id: input.refundId } });
+}
+
+/** 05 §1 — PAYMENT_FAILED -> PENDING_PAYMENT is the customer's move; retry with a new method. */
+export async function retryPaymentService(input: {
+  orderId: string;
+  paymentMethod: PaymentMethod;
+  payerPhone?: string;
+  locale: Locale;
+  access: OrderAccessContext;
+}): Promise<StartPaymentResult> {
+  const order = await db.order.findUnique({
+    where: { id: input.orderId },
+    select: { id: true, status: true, userId: true, guestToken: true },
+  });
+  if (!order) throw new AppError('ORDER_NOT_FOUND', 'Order not found', { orderId: input.orderId }, 404);
+  assertOrderAccess(order, input.access);
+  if (order.status === 'PAYMENT_FAILED') {
+    await transition({
+      orderId: order.id,
+      to: 'PENDING_PAYMENT',
+      actor: { kind: 'customer', isOwner: isOrderOwner(order, input.access) },
+      note: 'customer retry',
+    });
+  }
+  return startPayment({
+    orderId: order.id,
+    method: input.paymentMethod,
+    payerPhone: input.payerPhone,
+    locale: input.locale,
+    access: input.access,
+  });
 }

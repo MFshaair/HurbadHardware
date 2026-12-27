@@ -3,7 +3,12 @@ import { db } from '@/lib/db';
 import { resetMemoryKv } from '@/lib/redis';
 import { truncateAll } from '../truncate';
 import { createOrder, createProduct, createUser, warehouseByCode } from '../../fixtures/factories';
-import { captureCodPayment, pollPaymentStatus, reconcilePending, startPayment } from '@/features/payments';
+import {
+  captureCodPayment,
+  pollPaymentStatusService as pollPaymentStatus,
+  reconcilePending,
+  startPayment,
+} from '@/features/payments';
 import { fakePaymentProvider, resetFakePaymentProvider } from '../../fakes/fake-payment-provider';
 
 const GUEST = { userId: null, role: null, cartToken: 'tok_guest' };

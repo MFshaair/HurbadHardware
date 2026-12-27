@@ -16,6 +16,8 @@ export {
   type OrderAggregate,
 } from './service';
 export { emitDomainEvent, type DomainEvent, type DomainEventName } from './events';
+export { toOrderDetailDTO, type OrderDetailDTO, type OrderItemDTO } from './dto';
+export { cancelMyOrder, getOrder } from './actions';
 export { ORDER_NUMBER_RE, generateOrderNumber, withUniqueOrderNumber } from './order-number';
 export {
   ORDER_TRANSITIONS,

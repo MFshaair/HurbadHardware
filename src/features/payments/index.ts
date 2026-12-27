@@ -26,10 +26,13 @@ export {
   executeRefund,
   handleWebhook,
   markRefundManual,
-  pollPaymentStatus,
+  pollPaymentStatus as pollPaymentStatusService,
   reconcilePending,
   requestRefund,
+  retryPaymentService,
   startPayment,
   type ProviderResult,
   type StartPaymentResult,
 } from './service';
+export { retryPaymentSchema, pollPaymentStatusSchema } from './schemas';
+export { pollPaymentStatus, retryPayment } from './actions';
