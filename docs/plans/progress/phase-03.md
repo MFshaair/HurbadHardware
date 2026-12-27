@@ -183,9 +183,104 @@ charge currencies, so this was safe.
 `webhookSecret()` reads `process.env.STRIPE_WEBHOOK_SECRET` directly rather than through `env.ts`'s
 frozen singleton — same reasoning as Daraja/Telebirr's `process.env` reads above.
 
+## Task 2 — Inventory reservations (HRN-75) — DONE
+
+`src/features/inventory/reservations.ts`, `tests/integration/inventory/reservations.test.ts` (5/5,
+including the concurrent-last-unit test under real Postgres row locking). Committed `b33de76`, pushed.
+
+Deviations: `tests/fixtures/factories.ts`'s real `createProduct` takes `stock: number` (one
+warehouse, defaulting to MGQ) rather than the plan's assumed `stock: { MGQ: 5 }` map, and does not
+return `variants` — fetched the variant separately with `db.productVariant.findFirstOrThrow`.
+Lint: `expired[0]!.cartId` → `expired[0]?.cartId ?? null`; the test's
+`results.filter(...) as PromiseRejectedResult[]` → a type-predicate filter instead.
+
+## Task 5 — `Order.guestToken` migration, `createOrder` transaction, order factory (HRN-78) — DONE
+
+`src/features/orders/service.ts` (`createOrder`), `src/features/orders/index.ts`,
+`tests/integration/orders/create-order.test.ts` (9/9). Committed `b0e3d0d`, `63afe21` (data-model
+doc), pushed.
+
+This task needed the most adaptation of the phase so far, because RECONCILIATION B2 is explicit
+that the plan's own `PricingInput`/`PricingResult`/`loadActiveCart` prerequisites are superseded by
+Phase 2's real shapes, which differ substantially:
+- `computeCartTotals` (real, `src/features/pricing/engine.ts`) takes `{ lines, promotions, coupon,
+  loyalty: { pointsToRedeem, redeemPointsPerUsd, maxRedeemBps }, shipping: PricingShippingInput,
+  vatBps, currency: { code, rate }, now }` — promotions are a separate array, not folded into each
+  line; shipping is a `{fulfilmentType: 'DELIVERY'|'PICKUP'|'UNKNOWN', ...}` discriminated union,
+  not a bare zone; the engine itself now does the USD→charge-currency conversion and returns
+  `totalMinor`/`exchangeRate`/`currency` in its result, so no separate `convertUsdCents` call or
+  `Prisma.Decimal(1)` branching was needed at the call site.
+- `loadActiveCart` does not exist anywhere in the real codebase (confirmed by repo-wide grep) —
+  RECONCILIATION B3's "both names are valid" never actually landed the alias in Phase 2. Called
+  the real export, `loadCartAggregate`, directly.
+- `validateCoupon` (real, `@/features/coupons`) returns a `PricingCouponInput` (the engine's own
+  coupon shape) rather than `Promise<void>` as the plan's Prerequisites table assumed; call sites
+  use the return value as the engine's `coupon` input, following the exact pattern already used by
+  `src/features/cart/dto.ts`'s `buildCartDTO`, which was read in full as the reference
+  implementation for "how real Phase 2 code calls the pricing engine from a cart."
+- `getRate(currency)` (real) returns the rate as a plain string directly; no `getRates()` +
+  manual lookup + `Prisma.Decimal` needed.
+- Reused the catalog feature's existing `variantLabel(options, locale)` mapper instead of writing
+  the plan's own duplicate `buildVariantLabel`.
+- `tests/fixtures/factories.ts` already had `export declare function createOrder(input: {status,
+  userId?, cartToken?, country?, items?}): Promise<Order>` — a Phase-0-era forward declaration
+  Task 5's own Prerequisites row says this task "extends". Implemented it against that exact
+  signature (not the plan's differently-shaped `createOrderRow` example) and added the missing
+  `warehouseByCode` helper alongside it.
+- Test fix: `db.exchangeRate.upsert` needs `source` on create (required column, absent from the
+  plan's literal test code) — added `source: 'manual'`.
+- Test fix: `getRate`/`getRates` wrap their DB read in Next's `unstable_cache`, which throws
+  `Invariant: incrementalCache missing` outside a running Next.js server. Added the same
+  `vi.mock('next/cache', () => ({ unstable_cache: (fn) => fn }))` that
+  `tests/integration/currency/rates.test.ts` already uses for the same reason.
+- Test fix: the plan's first scenario asserted `shippingUsdCents === zone.feeUsdCents` with a
+  100 000-cent order, but the real seeded Mogadishu zone's free-shipping threshold is 50 000 cents
+  (`prisma/seed/fixtures/zones.json`) — at that subtotal shipping is correctly free. Lowered the
+  test's price to 20 000 cents (comment explains why) so the fee actually applies, matching what
+  the assertion was written to check.
+- Appended the required `Order.guestToken` note to `docs/specs/03-data-model.md` §4 (the schema
+  column itself was already present per RECONCILIATION C2; only the doc note was missing).
+
+## Task 6 — `transition()` side effects, `assertOrderAccess`, domain events (HRN-79) — DONE
+
+`src/features/orders/events.ts`, `transition`/`cancelOrder`/`cancelStalePendingOrders`/
+`assertOrderAccess`/`isOrderOwner`/`getOrderByNumber` appended to `src/features/orders/service.ts`,
+`tests/integration/orders/{transition,access}.test.ts` (14/14). Committed `f5e0b23`, pushed.
+
+Deviations:
+- RECONCILIATION C3's system-actor attribution for a system-initiated refund
+  (`Refund.requestedById`) depends on a locked ADMIN user and a `Setting['system.actorUserId']` row
+  that Phase 0 Task 12 was supposed to seed — it doesn't (confirmed: no `system@hurbad.local` or
+  `system.actorUserId` anywhere in `prisma/seed/`). Rather than silently working around a gap that
+  would break real guest-order auto-cancellation refunds in production, added a small self-healing
+  `getSystemActorUserId(tx)` in `orders/service.ts`: reads the Setting, and on a cache miss
+  upserts the locked ADMIN user and the Setting inside the same transaction. This also sidesteps
+  `Setting` not being in `truncateAll`'s `KEEP` list (it's wiped between every test, so a
+  seed-once value wouldn't survive anyway).
+- `orderRecipient()` always sent the WhatsApp phone number regardless of `whatsappOptIn` in the
+  plan's literal code (`order.whatsappOptIn || order.contactEmail === null ? order.contactPhone :
+  order.contactPhone` — both branches are the same expression). Fixed to respect RECONCILIATION D6
+  ("WhatsApp only with consent, else email"): `phone: order.whatsappOptIn ? order.contactPhone :
+  undefined`.
+- `env.NEXT_PUBLIC_APP_URL` (optional) replaced with the existing `appUrl()` helper from
+  `src/lib/env.ts` for `trackUrl`/`payUrl`/the review-request URL, consistent with the Task 8/11
+  deviation.
+- Test fix: the plan's own "rejects every disallowed target" test iterates every `OrderStatus` not
+  in `ORDER_TRANSITIONS.DELIVERED`, which includes `DELIVERED` itself (self-transition isn't listed
+  in its own transitions array) — but `transition()` treats a same-status call as idempotent
+  success, not a rejection (by design, and covered by a separate test right below it in the same
+  file). Running the plan's literal test against any correct implementation of its own idempotency
+  rule fails on exactly that one case. Excluded `DELIVERED` from the disallowed set with a comment
+  explaining why.
+- Test fix: the plan's `STAFF = { kind: 'staff', userId: 'staff-id', role: 'STAFF' }` constant uses
+  a literal placeholder id that is not a real `User` row. `OrderStatusHistory.actorId` and
+  `Refund.requestedById` are real foreign keys in this schema (unlike whatever model the plan was
+  drafted against), so every transition with a staff actor would fail with an FK violation. Added a
+  `staffActor()` test helper that creates a real `STAFF` user via `createUser({ role: 'STAFF' })`
+  per test and uses its id.
+
 ## Remaining tasks
 
-Tasks 2, 5, 6, 9, 10, 15, 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need
-`pnpm test:int` and/or a running dev server against the test DB. The blocker above is resolved for
-now; continuing in task order from Task 2 (inventory reservations). Task 22 (messages, no DB) is
-also still open.
+Tasks 9, 10, 15, 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need
+`pnpm test:int` and/or a running dev server against the test DB. Task 22 (messages, no DB) is
+also still open. Continuing in task order from Task 9 (startPayment, applyProviderResult).
