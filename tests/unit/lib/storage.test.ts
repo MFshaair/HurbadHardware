@@ -25,6 +25,12 @@ describe('FakeStorage', () => {
     await storage.delete('k.txt');
     expect(storage.read('k.txt')).toBeUndefined();
   });
+
+  it('get returns a put object and throws for a missing one', async () => {
+    await storage.put('k.txt', Buffer.from('hello'), 'text/plain');
+    await expect(storage.get('k.txt')).resolves.toEqual(Buffer.from('hello'));
+    await expect(storage.get('missing.txt')).rejects.toThrow('object not found: missing.txt');
+  });
 });
 
 describe('getStorage', () => {

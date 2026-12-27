@@ -18,6 +18,12 @@ export class FakeStorage implements ObjectStorage {
     this.objects.set(key, body);
   }
 
+  async get(key: string): Promise<Buffer> {
+    const body = this.objects.get(key);
+    if (body === undefined) throw new Error(`object not found: ${key}`);
+    return body;
+  }
+
   async delete(key: string): Promise<void> {
     this.objects.delete(key);
   }
