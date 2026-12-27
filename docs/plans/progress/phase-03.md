@@ -401,7 +401,64 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need `pnpm test:int` and/or a
+## Task 17 — Checkout DTOs, schemas and `getCheckoutState` (HRN-90) — DONE
+
+`src/features/checkout/{dto,schemas,service,index}.ts`, `src/features/cart/dto.ts` (extended),
+`docs/specs/03-data-model.md`, `tests/integration/checkout/state.test.ts` (7/7). Full gate green
+after merging one more Phase 4 sibling push (`notifications/whatsapp-link.ts` — unrelated file).
+Committed `da8acb1`, pushed as `7c42f3b`.
+
+Deviations:
+- **Schema "migration" already applied.** The plan's Step 1 asks for a new migration adding
+  `CheckoutSession.whatsappOptIn Boolean @default(true)`. Checking `prisma/schema.prisma` first
+  (per the adapt-the-call-site-never-redo-the-dependency rule) showed the column already exists,
+  landed in the initial migration — the same situation as `Order.guestToken` in Task 6. No new
+  migration was created; only the `docs/specs/03-data-model.md` §4 note the plan asks for was
+  added (mirroring the `guestToken` entry already there).
+- **`loadActiveCart` doesn't exist** (confirmed again, as in Task 5): used the real
+  `loadCartAggregate(identity: CartIdentity)` from `@/features/cart` instead.
+- **`buildCartDTO`'s real options differ from the plan's call.** Real `BuildCartDTOOptions` is
+  `{locale, currency, country, loyaltyPointsToRedeem?, shipping?: PricingShippingInput, now?,
+  db?}` — no `zone`/`fulfilmentType` params. Built the real `PricingShippingInput` discriminated
+  union instead: `{fulfilmentType:'PICKUP'}` when the session is PICKUP, `{fulfilmentType:
+  'DELIVERY', zone}` once a zone is selected, or omitted the `shipping` option entirely (letting
+  `buildCartDTO`'s own `referenceZone` default apply) when no zone is chosen yet. Also added the
+  required `country: ctx.country` the plan's literal call was missing.
+- **`CartTotalsDTO` extension, exactly as the plan's own contingency anticipated**: it does not
+  expose `usdCents`/`subtotalUsdCents`/`discountUsdCents` (only `Money` objects in the display
+  currency). Added those three optional integer fields to `CartTotalsDTO` and populated them in
+  `buildCartDTO` from the pricing engine's own pre-conversion `totals.totalUsdCents`/
+  `subtotalUsdCents`/`discountUsdCents` (already computed there, just not threaded onto the DTO).
+- **`Order.exchangeRate`-style Decimal note doesn't apply here** (convertUsdCents already takes a
+  plain rate string from `getRates()`), but the usual `logger.<level>(msg, {fields})` call-site
+  convention and dropping `import 'server-only'` applied as in every prior task.
+- **`placeOrderSchema`'s literal plan code was broken syntax**: `(no token — BotID): z.string()...`
+  is not valid JS/TS — read in context (RECONCILIATION I6, `src/lib/human.ts`'s real
+  `verifyHuman(ctx)` takes no client token at all, confirmed against `auth/actions.ts`'s actual
+  call sites) this was clearly meant as an inline comment explaining why there is no token field,
+  not an object key. Implemented `placeOrderSchema` with only `payerPhone`, and kept the
+  explanation as a real `//` comment above it.
+- **Zod v4 lint**: `z.string().cuid()` and `.cuid2()` chained off `z.string()` are both flagged
+  `@typescript-eslint/no-deprecated` (CUID v1 leaks timestamps; zod v4 also deprecated the chained
+  string-method form in favour of the top-level validator). Used `z.cuid2()` directly — confirmed
+  it still accepts real Prisma-generated ids (Prisma's `cuid()` output passes both validators;
+  `z.cuid2()`'s regex is the more permissive of the two).
+- **Process note, not a code deviation**: because this task needed extensive real-API discovery
+  (cart DTO shapes, payment availability, loyalty, currency) before any of it could be written
+  correctly, the checkout feature files were written together with the test rather than strictly
+  red-then-green; the test was run once everything was in place and passed 7/7 on the first run
+  (confirmed by immediate execution, not assumed). Recorded here for traceability rather than
+  silently calling it standard TDD.
+- **Reference-data pollution, caught before it could repeat Task 16's mistake**: the KES-charge-
+  currency test upserts `ExchangeRate` for KES (same value, 129, but a different `source`).
+  Learned from Task 16's `cart/actions.test.ts` regression, added the same defensive
+  `afterAll(() => seedReference())` pattern already used by `tests/integration/currency/
+  {rates,refresh-rates}.test.ts` to this file up front, rather than finding the leak the hard way
+  again. Full suite confirmed green (43 files / 294 integration tests, 77 files / 432 unit tests).
+
+## Remaining tasks
+
+Tasks 18–20, 29–30 (and the DB-dependent halves of 21, 23–28) need `pnpm test:int` and/or a
 running dev server against the test DB. Task 22 (messages, no DB) is also still open. Continuing
-per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 17 (Checkout
-DTOs, schemas and `getCheckoutState`).
+per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 18
+(`saveCheckoutContact`, `saveCheckoutDelivery`, `saveCheckoutPayment` — service + actions).
