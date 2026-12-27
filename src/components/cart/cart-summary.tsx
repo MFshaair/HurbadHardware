@@ -49,13 +49,13 @@ export function CartSummary({
           muted={totals.shipping === null}
         />
         {totals.tax.amount > 0 && <Row label={t('tax')} value={money(totals.tax)} muted />}
-        <Separator className="my-2" />
-        <div className="flex justify-between font-display text-lg font-semibold text-ink dark:text-on-dark">
-          <dt>{t('total')}</dt>
-          <dd data-testid="cart-total" className="tabular-nums">
-            {money(totals.total)}
-          </dd>
-        </div>
+      </dl>
+      <Separator className="my-2" />
+      <dl className="flex justify-between font-display text-lg font-semibold text-ink dark:text-on-dark">
+        <dt>{t('total')}</dt>
+        <dd data-testid="cart-total" className="tabular-nums">
+          {money(totals.total)}
+        </dd>
       </dl>
       {totals.freeShippingRemaining !== null && totals.freeShippingRemaining.amount > 0 && (
         <p className="mt-3 rounded-md bg-soft p-2 text-sm text-ink-2 dark:bg-night-3 dark:text-on-dark-2">
