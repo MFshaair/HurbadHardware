@@ -343,12 +343,45 @@ either barrel — found none; confirmed clean with a full `pnpm build` (30/30 st
 Full gate green: typecheck, lint, 485 unit tests, 353 integration tests (53 files), i18n:check
 (586 keys, both locales), and a full production build.
 
+## Task 20 — Address book (HRN-124) — DONE
+
+`src/features/users/{schemas,dto,service,actions,index}.ts`,
+`src/components/account/{address-form,address-list}.tsx`,
+`src/app/[locale]/(account)/account/addresses/page.tsx`. Committed `8674b42`, merged with the
+sibling's Phase 3 confirmation-page commit (HRN-100) — no overlap. Pushed.
+
+- Reused the real `addressInputSchema`/`AddressDTO`/`AddressInput` from
+  `@/features/checkout/{schemas,dto}.ts` instead of inventing parallel ones. Its `phone` field
+  already requires valid E.164 (checked via libphonenumber-js) — the real `PhoneInput` component
+  normalises to E.164 client-side before submit (confirmed against the sibling's just-built
+  checkout `AddressForm`, same schema + `PhoneInput` pattern) — so there is no second
+  `normalisePhone()` call in `upsertAddressService`, unlike the plan's literal code.
+- `toAddressDTO` is a small intentional duplicate of `checkout/service.ts`'s own private helper of
+  the same name (trivial 1:1 field copy) rather than an export-only edit to the sibling's
+  actively-developed file.
+- `z.string().cuid()` → `z.cuid2()`: deprecated, and every other schema validating a
+  Prisma-generated id in this codebase already uses `z.cuid2()`.
+- City/country fields are native `<select>`s (matching the sibling's checkout `AddressForm`
+  convention) instead of the plan's shadcn `Select`. `Button` has no `destructive` variant —
+  delete/cancel use `variant="ghost"` with a `text-danger` override.
+
+## Invoice-PDF attachment follow-up (Task 5) — DONE
+
+Phase 3 Task 28 (`renderInvoicePdf`) landed on this branch, so wired it into `dispatch()`:
+a paid order's PDF is now attached to its `ORDER_CONFIRMED` email, reusing the exact
+cache-or-render logic `GET /api/invoices/[orderId]` already uses. Committed `f086fd0`, pushed.
+
+**Flagged, not fixed**: the ORDER_CONFIRMED push inside `orders/service.ts`'s `transition()`
+doesn't set `orderId` on the notification (unlike the `orders-post-payment` job's push, which
+does), so that synchronous confirmation path won't get an invoice attached yet — needs a one-line
+`orderId: order.id` addition in the sibling's file.
+
 ## Remaining tasks
 
-Tasks 20–29 of `docs/plans/phase-04-notifications-account.md` (address book, profile settings
-incl. phone-change OTP and notification prefs, delete-account flow in settings, loyalty page,
-reviews backend+UI, Q&A feature+UI, e2e journeys 6–8, final phase gate). Continuing in order; will
-flag the pending invoice-attachment follow-up again once Task 28 (sibling's Phase 3 scope) ships.
+Tasks 21–29 of `docs/plans/phase-04-notifications-account.md` (profile settings incl.
+phone-change OTP and notification prefs, delete-account flow in settings, loyalty page, reviews
+backend+UI, Q&A feature+UI, e2e journeys 6–8, final phase gate). Continuing in order.
+
 Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
 from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
 directly, not the barrel, or `pnpm build` will break the same way again.
