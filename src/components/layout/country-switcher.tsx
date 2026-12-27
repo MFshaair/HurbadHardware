@@ -16,7 +16,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { setCountryPreference } from '@/features/users';
+// Imported directly from the `actions` module, not the `@/features/users` barrel: that barrel
+// also re-exports service.ts (Phase 4's account-deletion service), which pulls in Node builtins
+// (crypto, twilio) via the notifications dispatch chain — fine for a server bundle, but it makes
+// webpack's client-boundary check fail for any 'use client' importer of the whole barrel. Only a
+// file whose own top carries 'use server' gets the server-reference-stub treatment.
+import { setCountryPreference } from '@/features/users/actions';
 import { COUNTRIES, defaultCurrencyForCountry } from '@/lib/geo';
 
 export function CountrySwitcher({ current }: { current: CountryCode }) {

@@ -3,8 +3,12 @@
 import { useState, useTransition, type SyntheticEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { CountryCode } from '@prisma/client';
-import { trackOrderPublic } from '@/features/orders';
-import type { OrderTrackingDTO } from '@/features/orders';
+// Imported from the `actions` module directly, not the `@/features/orders` barrel: that barrel
+// also re-exports service.ts/queries.ts, which pull in next/headers via the cart feature, and
+// webpack's RSC client-boundary check evaluates the whole barrel for a 'use client' importer —
+// only a file whose own top carries 'use server' gets the server-reference-stub treatment.
+import { trackOrderPublic } from '@/features/orders/actions';
+import type { OrderTrackingDTO } from '@/features/orders/queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PhoneInput } from '@/components/forms/phone-input';
