@@ -71,6 +71,8 @@ Minor-unit exponent per currency: USD 2, KES 2, ETB 2, UGX 0, DJF 0, SOS 0. Defi
 
 Orders never reference live catalog data for display: `OrderItem` stores `productName`, `variantLabel`, `sku`, `imageKey`, prices; `Order.shippingAddress` is a JSON snapshot of the address; `Order.exchangeRate` freezes conversion. Invoice generation reads only the order aggregate.
 
+`Order.guestToken` (additive) stores the `hh_cart` cookie value of the cart the order was created from. It is the guest's capability to read `/checkout/pay/[orderId]`, the confirmation page and the invoice, and to call `cancelMyOrder`. It is never sent to the client and is cleared when a user claims the order.
+
 ## 5. Soft delete and PII scrub
 
 - `Product.deletedAt`: hidden from storefront and search; retained for order history.
