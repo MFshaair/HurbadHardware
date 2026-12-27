@@ -131,6 +131,21 @@ describe('cart actions', () => {
     });
   });
 
+  it('setCartCurrency also persists User.currency for a signed-in shopper', async () => {
+    // Re-import the actions module with a user-bound context.
+    vi.resetModules();
+    const user = await db.user.create({ data: { phone: '+252612000001', currency: 'USD', country: 'SO' } });
+    vi.doMock('@/lib/action-context', () => ({
+      resolveRequestContext: async () => ({ ...CTX, userId: user.id }),
+    }));
+    const { setCartCurrency: setCurrencyAsUser } = await import('@/features/cart/actions');
+
+    const res = await setCurrencyAsUser({ currency: 'KES' });
+    expect(res.ok).toBe(true);
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).currency).toBe('KES');
+    vi.doUnmock('@/lib/action-context');
+  });
+
   it('captureCartContact stores contact details and requires at least one field', async () => {
     const res = await captureCartContact({ phone: '+252612345678' });
     expect(res).toEqual({ ok: true, data: null });

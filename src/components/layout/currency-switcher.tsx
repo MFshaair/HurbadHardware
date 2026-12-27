@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useTransition } from 'react';
-import { setDisplayCurrency } from '@/features/currency/actions';
+import { setCartCurrency } from '@/features/cart/actions';
+import { setCartSummary } from '@/components/cart/cart-store';
 import { CURRENCY_CODES, CURRENCY_META } from '@/lib/money';
 
 export function CurrencySwitcher({ current }: { current: CurrencyCode }) {
@@ -25,11 +26,13 @@ export function CurrencySwitcher({ current }: { current: CurrencyCode }) {
         onChange={(e) => {
           const currency = e.target.value as CurrencyCode;
           startTransition(async () => {
-            const result = await setDisplayCurrency({ currency });
+            const result = await setCartCurrency({ currency });
             if (!result.ok) {
               toast.error(errors(result.error.code));
               return;
             }
+            setCartSummary({ itemCount: result.data.itemCount, total: result.data.totals.total });
+            // The action wrote the hh_currency cookie; refresh so every server-rendered price re-converts.
             router.refresh();
           });
         }}
