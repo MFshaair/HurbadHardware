@@ -15,6 +15,7 @@ import { RatingStars } from '@/components/ui/rating-stars';
 import { SpecTable } from '@/components/catalog/spec-table';
 import { Markdown } from '@/components/ui/markdown';
 import { resolveRequestContext } from '@/lib/action-context';
+import { isInWishlist } from '@/features/wishlist';
 import { getStoreSettings } from '@/features/store';
 import { absoluteUrl, breadcrumbJsonLd, buildAlternates, jsonLdScript } from '@/lib/seo';
 import { CURRENCY_META } from '@/lib/money';
@@ -46,14 +47,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductPage({ params }: Props) {
   const { locale, slug } = await params;
-  const { currency, country } = await resolveRequestContext();
+  const { currency, country, userId } = await resolveRequestContext();
   const product = await getProductBySlug(slug, locale, currency, country);
 
   if (product === null) notFound();
   if ('redirectTo' in product) permanentRedirect(`/${locale}/p/${product.redirectTo}`);
   return (
     <Suspense fallback={<ProductSkeleton />}>
-      <ProductContent product={product} locale={locale} currency={currency} country={country} />
+      <ProductContent
+        product={product}
+        locale={locale}
+        currency={currency}
+        country={country}
+        userId={userId}
+      />
     </Suspense>
   );
 }
@@ -63,17 +70,20 @@ async function ProductContent({
   locale,
   currency,
   country,
+  userId,
 }: {
   product: ProductDetailDTO;
   locale: Locale;
   currency: CurrencyCode;
   country: CountryCode;
+  userId: string | null;
 }) {
   const t = await getTranslations('catalog');
   const settings = await getStoreSettings(locale);
-  const [related, fbt] = await Promise.all([
+  const [related, fbt, inWishlist] = await Promise.all([
     getRelatedProducts(product.id, locale, currency, 8, country),
     getFrequentlyBoughtTogether(product.id, locale, currency, 3, country),
+    userId === null ? Promise.resolve(false) : isInWishlist(userId, product.id),
   ]);
 
   const defaultVariant =
@@ -147,6 +157,7 @@ async function ProductContent({
         product={product}
         supportWhatsapp={settings.supportWhatsapp}
         productUrl={absoluteUrl(`/${locale}/p/${product.slug}`)}
+        inWishlist={inWishlist}
         ratingSlot={
           product.ratingCount === 0 ? null : (
             <RatingStars

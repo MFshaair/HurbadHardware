@@ -4,6 +4,7 @@ import { MessageCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CompareButton } from '@/components/compare/compare-button';
 import { AddToCartButton } from '@/components/cart/add-to-cart-button';
+import { WishlistButton } from '@/components/wishlist/wishlist-button';
 import { Button } from '@/components/ui/button';
 import type { Availability } from '@/features/catalog/dto';
 
@@ -16,6 +17,8 @@ export interface PurchaseActionsProps {
   productName: string;
   variantLabel: string;
   categoryPath: string;
+  /** A7: whether the signed-in viewer already has this product wishlisted; always false for guests. */
+  inWishlist: boolean;
   /** Store settings are resolved on the server with the configured fallback. */
   supportWhatsapp?: string;
   productUrl?: string;
@@ -29,6 +32,7 @@ export function PurchaseActions({
   productName,
   variantLabel,
   categoryPath,
+  inWishlist,
   supportWhatsapp,
   productUrl,
 }: PurchaseActionsProps) {
@@ -50,6 +54,7 @@ export function PurchaseActions({
           {t('notifyMe')}
         </Button>
       )}
+      <WishlistButton productId={productId} initialInWishlist={inWishlist} />
       <CompareButton productId={productId} categoryPath={categoryPath} />
       {whatsappUrl && (
         <Button asChild variant="whatsapp">

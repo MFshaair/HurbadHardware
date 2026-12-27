@@ -394,5 +394,21 @@
     "remove": "Ka saar koodhka",
     "applied": "Koodhka {code} waa la isticmaalay",
     "signInRequired": "Gal si aad u isticmaasho koodhkan"
+  },
+  "wishlist": {
+    "title": "Liiska rabitaanka",
+    "add": "Ku dar liiska rabitaanka",
+    "remove": "Ka saar liiska rabitaanka",
+    "added": "Waxaa lagu daray liiskaaga rabitaanka",
+    "removed": "Waa laga saaray liiskaaga rabitaanka",
+    "signInTitle": "Gal si aad alaabta u kaydiso",
+    "signInDescription": "Liiskaaga rabitaanka wuxuu la kaydsan yahay akoonkaaga, sidaas darteed qalab kasta ayaad ka heli kartaa.",
+    "signInCta": "Gal",
+    "cancel": "Hadda maya",
+    "empty": {
+      "title": "Liiskaaga rabitaanku waa madhan yahay",
+      "description": "Taabo wadnaha alaab kasta si aad halkan ugu kaydiso.",
+      "cta": "Fiiri alaabta"
+    }
   }
 }

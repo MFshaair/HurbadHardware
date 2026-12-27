@@ -394,5 +394,21 @@
     "remove": "Remove coupon",
     "applied": "Coupon {code} applied",
     "signInRequired": "Sign in to use this coupon"
+  },
+  "wishlist": {
+    "title": "Wishlist",
+    "add": "Add to wishlist",
+    "remove": "Remove from wishlist",
+    "added": "Added to your wishlist",
+    "removed": "Removed from your wishlist",
+    "signInTitle": "Sign in to save items",
+    "signInDescription": "Your wishlist is kept with your account, so you can reach it from any device.",
+    "signInCta": "Sign in",
+    "cancel": "Not now",
+    "empty": {
+      "title": "Your wishlist is empty",
+      "description": "Tap the heart on any product to save it here.",
+      "cta": "Browse products"
+    }
   }
 }
