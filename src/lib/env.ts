@@ -165,7 +165,7 @@ function parseServerEnv(): ServerEnv {
 export const env: ServerEnv = parseServerEnv();
 
 export function isFakeMode(): boolean {
-  return env.PROVIDER_MODE === 'fake';
+  return (process.env.PROVIDER_MODE ?? env.PROVIDER_MODE) === 'fake';
 }
 
 /** Absolute app origin without trailing slash. Preview derives from VERCEL_URL (13 §5). */
