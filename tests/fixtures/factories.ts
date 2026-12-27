@@ -294,6 +294,7 @@ export async function createOrder(input: {
   loyaltyDiscountUsdCents?: number;
   loyaltyPointsRedeemed?: number;
   contactName?: string;
+  createdAt?: Date;
 }): Promise<Order> {
   const country = input.country ?? 'SO';
   const warehouse = await db.warehouse.findFirstOrThrow({
@@ -345,6 +346,7 @@ export async function createOrder(input: {
       loyaltyPointsRedeemed: input.loyaltyPointsRedeemed ?? 0,
       fulfilmentType: input.fulfilmentType ?? 'DELIVERY',
       warehouseId: warehouse.id,
+      ...(input.createdAt ? { createdAt: input.createdAt } : {}),
       statusHistory: { create: { from: null, to: input.status } },
       ...(itemData.length > 0 ? { items: { create: itemData } } : {}),
     },
