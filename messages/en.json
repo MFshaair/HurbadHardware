@@ -420,5 +420,38 @@
     "submitting": "Saving…",
     "success": "Done — we will let you know.",
     "close": "Close"
+  },
+  "sms": {
+    "OTP": "{code} is your Hurbad Hardware code. Expires in 10 min. Do not share it.",
+    "ORDER_CONFIRMED": "Hurbad Hardware: thank you {name}! Order {orderNumber} confirmed. Total {total}. Track: {trackUrl}",
+    "PAYMENT_RECEIVED": "Hurbad Hardware: payment of {amount} received for order {orderNumber} via {method}. Ref {reference}.",
+    "PAYMENT_FAILED": "Hurbad Hardware: payment for order {orderNumber} was not completed. Try again: {retryUrl}",
+    "ORDER_SHIPPED": "Hurbad Hardware: order {orderNumber} shipped with {carrier} (tracking {trackingNumber}). Follow: {trackUrl}",
+    "ORDER_OUT_FOR_DELIVERY": "Hurbad Hardware: order {orderNumber} is out for delivery today. Questions? WhatsApp {supportWhatsapp}",
+    "ORDER_DELIVERED": "Hurbad Hardware: order {orderNumber} was delivered. Enjoy! Leave a review: {reviewUrl}",
+    "ORDER_CANCELLED": "Hurbad Hardware: order {orderNumber} was cancelled. Reason: {reason}. Any payment will be refunded.",
+    "REFUND_ISSUED": "Hurbad Hardware: a refund of {amount} for order {orderNumber} was issued via {method}. Allow 1-5 business days.",
+    "BACK_IN_STOCK": "Hurbad Hardware: {productName} is back in stock. Get it here: {productUrl}",
+    "CART_ABANDONED": "Hi {name}, you left {itemCount, plural, one {# item} other {# items}} in your Hurbad Hardware cart. Finish your order: {cartUrl}",
+    "REVIEW_REQUEST": "How was your Hurbad Hardware order {orderNumber}? Share a quick review: {reviewUrl}",
+    "MAGIC_LINK": "Your Hurbad Hardware sign-in link: {url}",
+    "ACCOUNT_DELETION_SCHEDULED": "Hurbad Hardware: your account will be deleted on {date}. Sign in before then to cancel."
+  },
+  "email": {
+    "subject": {
+      "ORDER_CONFIRMED": "Order {orderNumber} confirmed",
+      "PAYMENT_RECEIVED": "Payment received for order {orderNumber}",
+      "PAYMENT_FAILED": "Payment for order {orderNumber} was not completed",
+      "ORDER_SHIPPED": "Order {orderNumber} has shipped",
+      "ORDER_OUT_FOR_DELIVERY": "Order {orderNumber} is out for delivery",
+      "ORDER_DELIVERED": "Order {orderNumber} was delivered",
+      "ORDER_CANCELLED": "Order {orderNumber} was cancelled",
+      "REFUND_ISSUED": "Refund issued for order {orderNumber}",
+      "BACK_IN_STOCK": "{productName} is back in stock",
+      "CART_ABANDONED": "You left something in your cart",
+      "REVIEW_REQUEST": "How was your order {orderNumber}?",
+      "MAGIC_LINK": "Sign in to Hurbad Hardware",
+      "ACCOUNT_DELETION_SCHEDULED": "Your account deletion is scheduled"
+    }
   }
 }
