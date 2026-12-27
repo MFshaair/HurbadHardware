@@ -1,10 +1,13 @@
 import type { NotificationChannel } from '@prisma/client';
 import type { MessageChannel } from '@/features/notifications/ports';
+import type { RateSource } from '@/features/currency/ports';
+import { OxrRateSource } from '@/features/currency/providers/oxr';
 import { env } from '@/lib/env';
 import type { ObjectStorage } from '@/lib/storage/ports';
 import { R2Storage } from '@/lib/storage/r2';
 import { FakeStorage } from '@tests/fakes/fake-storage';
 import { getFakeChannel } from '@tests/fakes/fake-channel';
+import { FakeRateSource } from '@tests/fakes/fake-rate-source';
 
 let storageSingleton: ObjectStorage | null = null;
 
@@ -29,4 +32,17 @@ export const storage: ObjectStorage = {
 export function getMessageChannel(channel: NotificationChannel): MessageChannel {
   if (env.PROVIDER_MODE === 'fake') return getFakeChannel(channel);
   throw new Error(`No live MessageChannel registered for ${channel}; Phase 4 adds them.`);
+}
+
+let rateSourceSingleton: RateSource | null = null;
+
+export function getRateSource(): RateSource {
+  if (rateSourceSingleton) return rateSourceSingleton;
+  if (env.PROVIDER_MODE === 'fake') {
+    rateSourceSingleton = new FakeRateSource();
+    return rateSourceSingleton;
+  }
+  if (!env.OXR_APP_ID) throw new Error('OXR_APP_ID is required when PROVIDER_MODE=live');
+  rateSourceSingleton = new OxrRateSource(env.OXR_APP_ID);
+  return rateSourceSingleton;
 }
