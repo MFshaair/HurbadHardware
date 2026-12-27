@@ -712,6 +712,40 @@
       "emptyTitle": "Wali cinwaan ma jiro",
       "emptyBody": "Mid ku dar si bixintu u dhaqso badnaato marka xigta.",
       "countries": { "SO": "Soomaaliya", "KE": "Kenya", "ET": "Itoobiya", "DJ": "Jabuuti", "UG": "Uganda" }
+    },
+    "settings": {
+      "title": "Xogta shakhsiga",
+      "name": "Magaca",
+      "email": "Iimayl",
+      "emailHint": "Waxaa loo isticmaalaa qaansheegyada iyo galitaanka xiriirka.",
+      "language": "Luqadda",
+      "currency": "Lacagta",
+      "save": "Kaydi isbeddellada",
+      "saving": "Waa la kaydinayaa…",
+      "saved": "Waa la kaydiyay",
+      "phone": "Lambarka taleefanka",
+      "noPhone": "Taleefan lama diiwaangelin",
+      "addPhone": "Ku dar taleefan",
+      "changePhone": "Beddel taleefanka",
+      "changePhoneTitle": "Xaqiiji lambarkaaga cusub",
+      "changePhoneBody": "Waxaan kuu diri doonnaa koodh lambarka cusub. Taleefankaagu wuxuu beddelmayaa oo keliya markaad gasho.",
+      "newPhone": "Lambarka taleefanka cusub",
+      "sendCode": "Dir koodhka",
+      "enterCode": "Geli koodhka 6-god ee aan u dirnay {phone}",
+      "confirmPhone": "Xaqiiji lambarka cusub"
+    },
+    "notifications": {
+      "title": "Ogeysiisyada",
+      "channels": "Halka aan kaala xiriiri karno",
+      "preferred": "Habka aad door bidayso",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "email": "Iimayl",
+      "whatsappHint": "Cusbooneysiinta dalabka WhatsApp.",
+      "smsHint": "Fariimo qoraal ah marka WhatsApp aan la heli karin.",
+      "emailHint": "Rasiidyo, qaansheegyo iyo cusbooneysiin.",
+      "preferredHint": "Marka hore waxaan isku daynaa habkan, kaddibna kuwa kale.",
+      "saved": "Doorashooyinka waa la kaydiyay"
     }
   }
 }

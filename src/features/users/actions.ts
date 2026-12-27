@@ -8,15 +8,21 @@ import { db } from '@/lib/db';
 import { defaultCurrencyForCountry } from '@/lib/geo';
 import {
   addressIdSchema,
+  confirmPhoneChangeSchema,
   listAddressesSchema,
   requestAccountDeletionSchema,
+  requestPhoneChangeSchema,
+  updateProfileSchema,
   upsertAddressSchema,
 } from './schemas';
 import {
+  confirmPhoneChangeService,
   deleteAddressService,
   listAddressesService,
   requestAccountDeletionService,
+  requestPhoneChangeService,
   setDefaultAddressService,
+  updateProfileService,
   upsertAddressService,
 } from './service';
 
@@ -87,5 +93,34 @@ export const setDefaultAddress = createAction({
   handler: (input, ctx) => {
     if (ctx.userId === null) throw new Error('unreachable: auth user');
     return setDefaultAddressService(ctx.userId, input.id);
+  },
+});
+
+export const updateProfile = createAction({
+  schema: updateProfileSchema,
+  auth: 'user',
+  handler: (input, ctx) => {
+    if (ctx.userId === null) throw new Error('unreachable: auth user');
+    return updateProfileService(ctx.userId, input);
+  },
+});
+
+// Not rate-limited here beyond requestOtp's own phone/ip limits (04 §9) — the authenticated
+// surface (auth: 'user') already requires a valid session, unlike the sign-in OTP request.
+export const requestPhoneChange = createAction({
+  schema: requestPhoneChangeSchema,
+  auth: 'user',
+  handler: (input, ctx) => {
+    if (ctx.userId === null) throw new Error('unreachable: auth user');
+    return requestPhoneChangeService(ctx.userId, input.phone, ctx.ip);
+  },
+});
+
+export const confirmPhoneChange = createAction({
+  schema: confirmPhoneChangeSchema,
+  auth: 'user',
+  handler: (input, ctx) => {
+    if (ctx.userId === null) throw new Error('unreachable: auth user');
+    return confirmPhoneChangeService(ctx.userId, input.phone, input.code);
   },
 });

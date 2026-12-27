@@ -6,6 +6,9 @@ export {
   upsertAddress,
   deleteAddress,
   setDefaultAddress,
+  updateProfile,
+  requestPhoneChange,
+  confirmPhoneChange,
 } from './actions';
 export {
   requestAccountDeletionService,
@@ -15,8 +18,18 @@ export {
   upsertAddressService,
   deleteAddressService,
   setDefaultAddressService,
+  updateProfileService,
+  requestPhoneChangeService,
+  confirmPhoneChangeService,
   DELETION_GRACE_DAYS,
 } from './service';
 export { toUserDTO, type UserDTO, toAddressDTO } from './dto';
 export type { AddressDTO } from '@/features/checkout';
-export { upsertAddressSchema, addressIdSchema, listAddressesSchema } from './schemas';
+export {
+  upsertAddressSchema,
+  addressIdSchema,
+  listAddressesSchema,
+  updateProfileSchema,
+  requestPhoneChangeSchema,
+  confirmPhoneChangeSchema,
+} from './schemas';

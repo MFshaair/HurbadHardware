@@ -701,6 +701,40 @@
       "emptyTitle": "No addresses yet",
       "emptyBody": "Add one so checkout is faster next time.",
       "countries": { "SO": "Somalia", "KE": "Kenya", "ET": "Ethiopia", "DJ": "Djibouti", "UG": "Uganda" }
+    },
+    "settings": {
+      "title": "Profile",
+      "name": "Name",
+      "email": "Email",
+      "emailHint": "Used for invoices and magic-link sign-in.",
+      "language": "Language",
+      "currency": "Currency",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "phone": "Phone number",
+      "noPhone": "No phone on file",
+      "addPhone": "Add phone",
+      "changePhone": "Change phone",
+      "changePhoneTitle": "Verify your new number",
+      "changePhoneBody": "We will send a code to the new number. Your phone changes only after you enter it.",
+      "newPhone": "New phone number",
+      "sendCode": "Send code",
+      "enterCode": "Enter the 6-digit code we sent to {phone}",
+      "confirmPhone": "Confirm new number"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "channels": "Where we may contact you",
+      "preferred": "Preferred channel",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "email": "Email",
+      "whatsappHint": "Order updates on WhatsApp.",
+      "smsHint": "Text messages when WhatsApp is unavailable.",
+      "emailHint": "Receipts, invoices and updates.",
+      "preferredHint": "We try this channel first, then the others.",
+      "saved": "Preferences saved"
     }
   }
 }

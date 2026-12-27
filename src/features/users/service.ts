@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
+import type { NotificationChannel } from '@prisma/client';
 import type { z } from 'zod';
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { dispatch } from '@/features/notifications';
 import { AppError } from '@/lib/errors';
 import type { AddressDTO } from '@/features/checkout';
-import { toAddressDTO } from './dto';
-import type { upsertAddressSchema } from './schemas';
+import { requestOtp, verifyOtp } from '@/features/auth/otp';
+import { toAddressDTO, toUserDTO, type UserDTO } from './dto';
+import { normaliseEmail, normalisePhone } from './normalise';
+import type { upsertAddressSchema, updateProfileSchema } from './schemas';
 
 export const DELETION_GRACE_DAYS = 30;
 
@@ -145,6 +148,69 @@ export async function deleteAddressService(userId: string, id: string): Promise<
     }
   });
   return listAddressesService(userId);
+}
+
+export async function updateProfileService(
+  userId: string,
+  input: z.infer<typeof updateProfileSchema>,
+): Promise<UserDTO> {
+  const email = input.email !== undefined ? normaliseEmail(input.email) : undefined;
+  if (email !== undefined) {
+    const clash = await db.user.findFirst({ where: { email, id: { not: userId } }, select: { id: true } });
+    if (clash) throw new AppError('EMAIL_ALREADY_USED', 'That email is already in use');
+  }
+  const user = await db.user.update({
+    where: { id: userId },
+    data: {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(email !== undefined ? { email, emailVerified: null } : {}),
+      ...(input.locale !== undefined ? { locale: input.locale } : {}),
+      ...(input.currency !== undefined ? { currency: input.currency } : {}),
+      ...(input.preferredChannel !== undefined ? { preferredChannel: input.preferredChannel } : {}),
+      ...(input.whatsappOptIn !== undefined ? { whatsappOptIn: input.whatsappOptIn } : {}),
+      ...(input.smsOptIn !== undefined ? { smsOptIn: input.smsOptIn } : {}),
+      ...(input.emailOptIn !== undefined ? { emailOptIn: input.emailOptIn } : {}),
+    },
+  });
+  return toUserDTO(user);
+}
+
+/** A4: changing the phone requires re-verification, so this only sends an OTP; the phone itself
+ * is swapped by confirmPhoneChangeService once the code checks out. */
+export async function requestPhoneChangeService(
+  userId: string,
+  rawPhone: string,
+  ip: string,
+): Promise<{ channelUsed: NotificationChannel }> {
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  const phone = normalisePhone(rawPhone, user.country);
+  const clash = await db.user.findFirst({ where: { phone, id: { not: userId } }, select: { id: true } });
+  if (clash) throw new AppError('PHONE_ALREADY_USED', 'That phone number is already in use');
+  const { channelUsed } = await requestOtp({
+    phone,
+    channel: user.preferredChannel === 'EMAIL' ? 'SMS' : user.preferredChannel,
+    locale: user.locale,
+    ip,
+  });
+  return { channelUsed };
+}
+
+export async function confirmPhoneChangeService(
+  userId: string,
+  rawPhone: string,
+  code: string,
+): Promise<UserDTO> {
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  const phone = normalisePhone(rawPhone, user.country);
+  // verifyOtp throws OTP_INVALID/OTP_EXPIRED/OTP_LOCKED/RATE_LIMITED itself on failure.
+  await verifyOtp({ phone, code });
+  const clash = await db.user.findFirst({ where: { phone, id: { not: userId } }, select: { id: true } });
+  if (clash) throw new AppError('PHONE_ALREADY_USED', 'That phone number is already in use');
+  const updated = await db.user.update({
+    where: { id: userId },
+    data: { phone, phoneVerified: new Date() },
+  });
+  return toUserDTO(updated);
 }
 
 export async function setDefaultAddressService(userId: string, id: string): Promise<AddressDTO[]> {
