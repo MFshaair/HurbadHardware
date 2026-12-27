@@ -315,9 +315,52 @@ Deviations:
 - No behavioural deviation from the plan's literal `pollPaymentStatus`/`reconcilePending`/
   `captureCodPayment` logic — every test passed once the KV substitution was in place.
 
+## Task 15 — `handleWebhook` and the four webhook route handlers (HRN-88) — DONE
+
+`src/features/payments/service.ts`, `src/features/payments/index.ts`,
+`src/app/api/webhooks/{mpesa,telebirr,stripe,waafipay}/route.ts`,
+`tests/integration/payments/webhooks.test.ts` (8/8). Full gate green after merging two
+concurrent pushes from the Phase 4 sibling worker (Inngest event emission in
+`orders/events.ts`, then Twilio/Resend notification-channel adapters) — no conflicts, different
+files. `pnpm build` also verified: all four route segments compile
+(`/api/webhooks/{mpesa,stripe,telebirr,waafipay}`). Committed `c85838d`, pushed.
+
+Deviations:
+- Every `verifyWebhook` implementation (Daraja, Telebirr, Stripe, WaafiPay, COD) already existed
+  from Tasks 11–14, so `handleWebhook` itself needed no provider-side work — only the dispatcher
+  and the four three-line route files from the plan.
+- `logger.<level>({fields}, msg)` → `logger.<level>(msg, {fields})` call-site fixes, same as
+  every prior task.
+- Real deviation: `getProvider()`'s fake/live switch (`isFakeMode()` in `src/lib/env.ts`) read
+  the frozen `env.PROVIDER_MODE` parsed once from `.env.test` at module load, so the plan's test
+  (which flips `process.env.PROVIDER_MODE = 'live'` per `beforeEach` to route through the real
+  Daraja adapter instead of the fake one) had no effect. Changed `isFakeMode()` to
+  `(process.env.PROVIDER_MODE ?? env.PROVIDER_MODE) === 'fake'` — the same frozen-env-vs-direct-read
+  pattern already used for `MPESA_ALLOWED_IPS` (Task 12) and `STRIPE_WEBHOOK_SECRET` (Task 14).
+  Verified safe: `isFakeMode()` has exactly one call site (`registry.ts`'s `getProvider`); the
+  integration project's `singleFork: true` pool re-runs `tests/integration/env.ts` (which pins
+  `process.env.PROVIDER_MODE = 'fake'`) before every test *file*, so the override doesn't leak
+  across files, and within `webhooks.test.ts` every test wants live mode, so no reset was needed
+  within the file either. Full suite confirmed green both before and after (39 files / 259
+  integration tests, 74 files / 419 unit tests).
+- `tests/fixtures/factories.ts`'s `createOrder` didn't yet support a non-USD `currency` or
+  `totalUsdCents`/`totalMinor` override (needed for the KES Daraja fixtures' amount, which the
+  plan called `createOrderRow`). Extended `createOrder` with `currency?`, `totalUsdCents?`,
+  `totalMinor?` inputs (all optional, defaulting to the existing USD/item-total behaviour) rather
+  than adding a second factory function.
+- `createProduct`'s `variants[].stock` plus `warehouseCode` (plain number + explicit warehouse
+  code, not a `{warehouseCode: qty}` map) — same adaptation as every prior task that used the
+  product factory; used `warehouseCode: 'NBO'` to stock the KE test's variant at the Nairobi
+  warehouse instead of the factory's MGQ default.
+- No behavioural deviation from the plan's literal `handleWebhook` logic (verify → idempotent
+  insert → locate payment → `applyProviderResult` → always-200) — every test passed once the
+  `isFakeMode()` and factory adaptations above were in place. All four Daraja webhook fixtures
+  from Task 12 (`daraja-{success,duplicate,tampered,cancelled}.json`) were already consistent
+  with this task's test, needing no changes.
+
 ## Remaining tasks
 
-Tasks 15, 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need `pnpm test:int`
-and/or a running dev server against the test DB. Task 22 (messages, no DB) is also still open.
-Continuing per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 15
-(`handleWebhook` and the four webhook route handlers).
+Tasks 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need `pnpm test:int` and/or
+a running dev server against the test DB. Task 22 (messages, no DB) is also still open. Continuing
+per the supervisor's instruction to proceed through the rest of Phase 3. Next: Task 16 (Refunds —
+`requestRefund`, `executeRefund`, `markRefundManual`).
