@@ -206,11 +206,57 @@ assumed `{expired: 4, cancelledOrders: 1}`: the real `expireReservations()` (Pha
 `subscribeStockAlert`), `src/lib/inngest/functions/stock-back-in-stock.ts`. Committed `7979135`,
 pushed — no sibling overlap this round.
 
+## Task 13 — Account deletion request, sign-in cancellation, `users/scrub-deleted` job (HRN-117) — DONE
+
+`src/features/users/{service,dto,schemas,actions,index}.ts`,
+`src/lib/inngest/functions/users-scrub-deleted.ts`, one line in `src/lib/auth.ts`'s
+`events.signIn`. Committed `c5c9576`, pushed.
+
+- `requestAccountDeletion`'s `ctx.userId` check uses the established "if (ctx.userId === null)
+  throw" pattern (`src/features/wishlist/actions.ts`) instead of a non-null assertion.
+- `AddressDTO` not duplicated in `users/dto.ts`: it already exists in
+  `src/features/checkout/dto.ts` (sibling built it since this plan was written).
+- `src/lib/auth.ts`'s `events.signIn` edit was a single added line
+  (`cancelAccountDeletion(user.id)`) — checked `git log` first, no recent sibling activity on
+  that file, so went ahead directly rather than asking (it is a shared auth file, not
+  order/payment/checkout-shaped).
+
+## Task 14 — Order read models: `listMyOrders`, `getOrderTracking` (HRN-118) — DONE, narrowed
+
+`src/features/orders/queries.ts`. Committed `fbfa0ba`, pushed.
+
+The sibling had already built `OrderDetailDTO`/`toOrderDetailDTO`/`getOrder`/`cancelMyOrder` with
+full IDOR protection (`assertOrderAccess`, `isOrderOwner`) since this plan was written — that is
+this task's `getOrderDetail` equivalent, already tested in
+`tests/integration/orders/actions.test.ts`. Did not duplicate any of it. Only built the two
+genuinely-missing pieces: `listMyOrders` (account orders list) and `getOrderTracking` (public
+guest tracking by order number + phone). Reused existing primitives instead of reinventing:
+`maskPhone` (`src/lib/logger.ts`), `isCancellableByCustomer` (`state-machine.ts`, the plan's
+invented `canCustomerCancel` under a different name), `storage.publicUrl()`
+(`src/lib/providers.ts`, the real Supabase Storage URL shape — the plan's naive
+`https://${host}/${key}` would have been wrong).
+
+## Task 15 — `listMyOrders` and `trackOrderPublic` actions (HRN-119) — DONE, narrowed
+
+`src/features/orders/{actions,schemas}.ts`. Committed `7a9d901`, pushed.
+
+`getOrder`/`cancelMyOrder` already existed and already cover this task's IDOR requirements and
+cancellation flow (cancellation already stamps `Order.cancelReason` inside `transition()` —
+nothing extra needed). Only added the two missing thin action wrappers.
+
+**Deliberately not built**: the plan's `tests/integration/action-ctx.ts` (`callAs` harness) and
+the `globalThis.__HH_TEST_CTX__` branch it needs added to `src/lib/action.ts`. That file backs
+every Server Action in the app, and no existing code adds a test-context escape hatch to it — the
+sibling's own order/payment action tests bypass `createAction` and call the underlying service
+functions directly with an explicit `access` parameter instead (see `retryPaymentService`'s own
+tests). The two new actions here have no logic beyond what Task 14's queries already cover, so
+skipped building new shared test infrastructure for them and flagged the call instead of making
+it unilaterally. `trackOrderPublicSchema` also has no token field — `verifyHuman(ctx)` is the
+invisible BotID check (RECONCILIATION's dead-turnstile ruling), not the plan's token-based one.
+
 ## Remaining tasks
 
-Tasks 13–29 of `docs/plans/phase-04-notifications-account.md` (account deletion/scrub job, order
-DTOs/queries/actions, OrderTimeline, public tracking page, account pages, reviews, Q&A, e2e
-journeys 6–8, final phase gate). Continuing in order; will flag the pending `reverseForOrder`
-wiring and invoice-attachment follow-ups again once their blocking sibling tasks ship, and will
-check the sibling's newly-landed `src/features/orders/{dto,actions}.ts` before starting Task 14
-(order DTOs) and Task 15 (order actions) to avoid duplicating what already exists.
+Tasks 16–29 of `docs/plans/phase-04-notifications-account.md` (OrderTimeline component, public
+tracking page, account pages, reviews, Q&A, e2e journeys 6–8, final phase gate). Continuing in
+order; will flag the pending `reverseForOrder` wiring and invoice-attachment follow-ups again
+once their blocking sibling tasks ship.
