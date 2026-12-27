@@ -453,5 +453,169 @@
       "MAGIC_LINK": "Gal Hurbad Hardware",
       "ACCOUNT_DELETION_SCHEDULED": "Tirtiridda akoonkaaga waa la qorsheeyay"
     }
+  },
+  "checkout": {
+    "brand": "Hurbad Hardware",
+    "title": "Bixi",
+    "secure": "Bixin ammaan ah",
+    "help": "Caawimaad ma u baahan tahay? WhatsApp nagala soo xiriir",
+    "backToCart": "Ku noqo gaadhiga",
+    "summary": "Kooban dalabka",
+    "summaryShow": "Muuji koobanka dalabka",
+    "summaryHide": "Qari koobanka dalabka",
+    "steps": {
+      "contact": "Xiriir",
+      "delivery": "Gaarsiin",
+      "payment": "Lacag bixin",
+      "review": "Dib u eegis"
+    },
+    "stepOf": "Talaabada {current} ee {total}",
+    "edit": "Wax ka beddel",
+    "continue": "Sii wad",
+    "saving": "Waa la keydinayaa…",
+    "contact": {
+      "title": "Sidee kugu soo gaari karnaa?",
+      "name": "Magaca oo buuxa",
+      "namePlaceholder": "Magacaaga oo buuxa",
+      "phone": "Lambarka taleefanka",
+      "phoneHint": "Warbixinta dalabka waxaan ku dirnaa lambarkan.",
+      "email": "Iimayl (ikhtiyaari)",
+      "emailHint": "Waxaa loo isticmaalaa qaansheegashada iyo rasiidhada.",
+      "whatsappOptIn": "WhatsApp iigu soo dir warbixinta dalabka",
+      "submit": "U gudub gaarsiinta"
+    },
+    "delivery": {
+      "title": "Sidee ayaad dalabkaaga u heli doontaa?",
+      "delivery": "Gaarsiin",
+      "pickup": "Ka qaado dukaanka",
+      "savedAddresses": "Cinwaannada la keydiyay",
+      "newAddress": "Isticmaal cinwaan cusub",
+      "saveAddress": "Cinwaankan ku keydi buugga cinwaannadayda",
+      "city": "Magaalada",
+      "cityPlaceholder": "Dooro magaaladaada",
+      "district": "Degmada (ikhtiyaari)",
+      "street": "Wadada (ikhtiyaari)",
+      "landmark": "Calaamadda ugu dhow",
+      "landmarkHint": "Tani waxay caawinaysaa in wadduhu ku helo.",
+      "directions": "Tilmaamo dheeraad ah (ikhtiyaari)",
+      "fee": "Kharashka gaarsiinta",
+      "free": "Gaarsiin bilaash ah",
+      "eta": "Waxay ku imanaysaa {min}–{max} maalmood",
+      "pickupHours": "Saacadaha furitaanka",
+      "pickupFree": "Ma jiro kharash gaarsiin marka aad dukaanka ka qaadato.",
+      "submit": "U gudub lacag bixinta"
+    },
+    "payment": {
+      "title": "Sidee ayaad rabtaa inaad bixiso?",
+      "payerPhone": "Lambarka aad ka bixinayso",
+      "payerPhoneHint": "Codsi ayaa lambarkan ku soo gaari doona.",
+      "notes": "Qoraal dalabka ku saabsan (ikhtiyaari)",
+      "loyaltyTitle": "Isticmaal dhibcahaaga",
+      "loyaltyBalance": "Waxaad haysataa {points} dhibcood",
+      "loyaltyUse": "Isticmaal {points} dhibcood ({amount} ayaa laga jaraya)",
+      "loyaltyMax": "Dalabkan waxaad ku isticmaali kartaa ilaa {points} dhibcood.",
+      "loyaltyNone": "Dalabkan dhibco ka hel, markaa xigta na isticmaal.",
+      "submit": "U gudub dib u eegista"
+    },
+    "review": {
+      "title": "Hubi dalabkaaga",
+      "items": "Alaabta",
+      "contact": "Xiriirka",
+      "deliverTo": "Loo geynayo",
+      "pickupAt": "Laga qaadanayo",
+      "method": "Habka lacag bixinta",
+      "totalCharged": "Wadarta lagaa qaadayo",
+      "totalChargedHint": "Waxaa lagaa qaadi doonaa {amount}.",
+      "terms": "Markaad dalabkan gudbiso waxaad aqbashay shuruudaheenna iyo siyaasadda dammaanadda.",
+      "place": "Dhammee dalabka",
+      "placing": "Dalabkaaga waa la gudbinayaa…"
+    },
+    "errors": {
+      "incomplete": "Fadlan marka hore dhammee talaabooyinka hore.",
+      "empty": "Gaadhigaagu waa madhan yahay."
+    }
+  },
+  "payment": {
+    "methods": {
+      "EVC_PLUS": "EVC Plus",
+      "EDAHAB": "eDahab",
+      "MPESA": "M-Pesa",
+      "TELEBIRR": "Telebirr",
+      "CARD": "Visa / Mastercard",
+      "COD": "Lacag marka la keeno"
+    },
+    "pay": { "title": "Dhammee lacag bixintaada", "orderNumber": "Dalabka {orderNumber}" },
+    "push": {
+      "title": "Ka xaqiiji taleefankaaga",
+      "body": "Codsi lacag bixin ayaan ku dirnay {phone}. Geli PIN-kaaga si aad u ansixiso.",
+      "waiting": "Waxaan sugaynaa xaqiijintaada…",
+      "secondsLeft": "{seconds} ilbiriqsi ayaa hadhay",
+      "expired": "Codsigu wuu dhacay ka hor inta aan la ansixin."
+    },
+    "redirect": {
+      "title": "Waxaan kuu gudbinaynaa bogga lacag bixinta",
+      "body": "Haddii aanay waxba dhicin, isticmaal badhanka hoose.",
+      "cta": "Tag bogga lacag bixinta"
+    },
+    "cod": {
+      "title": "Bixi marka aad qaadato",
+      "body": "Fadlan diyaari {amount} marka dalabkaaga lagu wareejinayo."
+    },
+    "success": { "title": "Lacagta waa la helay", "body": "Waxaan kuu gudbinaynaa dalabkaaga…" },
+    "failed": {
+      "title": "Lacag bixintu ma dhammaystirmin",
+      "body": "Waxba lagama qaadin. Isku day mar kale ama dooro hab kale."
+    },
+    "retry": "Isku day mar kale",
+    "changeMethod": "Dooro hab kale",
+    "chooseMethod": "Dooro habka lacag bixinta",
+    "status": {
+      "INITIATED": "Waa la bilaabayaa",
+      "PENDING": "Waa la sugayaa",
+      "SUCCEEDED": "Waa la bixiyay",
+      "FAILED": "Wuu fashilmay",
+      "EXPIRED": "Wuu dhacay",
+      "CANCELLED": "Waa la joojiyay",
+      "REFUNDED": "Waa la soo celiyay",
+      "PARTIALLY_REFUNDED": "Qayb ahaan waa la soo celiyay"
+    }
+  },
+  "order": {
+    "confirmation": {
+      "title": "Mahadsanid, dalabkaagu waa la gudbiyay",
+      "number": "Lambarka dalabka",
+      "copy": "Koobi",
+      "copied": "Waa la koobiyeeyay",
+      "notified": "Faahfaahinta waxaan u dirnay {contact}.",
+      "paid": "Lacagta waa la helay",
+      "pendingCod": "Bixi marka aad qaadato ama lagu keeno dalabkaaga.",
+      "pendingPayment": "Wali waxaan sugaynaa lacagtaada.",
+      "items": "Waxa aad dalbatay",
+      "deliverTo": "Loo gaarsiinayo",
+      "pickupAt": "Laga qaadanayo",
+      "track": "Raac dalabkaaga",
+      "continue": "Sii wad dukaameysiga",
+      "invoice": "Soo dejiso qaansheegashada"
+    },
+    "status": {
+      "PENDING_PAYMENT": "Lacag la sugayo",
+      "CONFIRMED": "Waa la xaqiijiyay",
+      "PROCESSING": "Waa la diyaarinayaa",
+      "SHIPPED": "Waa la diray",
+      "OUT_FOR_DELIVERY": "Waa la keenayaa",
+      "DELIVERED": "Waa la gaarsiiyay",
+      "CANCELLED": "Waa la joojiyay",
+      "REFUNDED": "Waa la soo celiyay",
+      "PAYMENT_FAILED": "Lacag bixintu waa fashilantay"
+    },
+    "cancel": {
+      "cta": "Jooji dalabkan",
+      "title": "Ma joojinaysaa dalabka {orderNumber}?",
+      "reason": "Maxaad u joojinaysaa?",
+      "confirm": "Haa, jooji",
+      "keep": "Sii hay dalabkayga",
+      "done": "Dalabkaaga waa la joojiyay."
+    },
+    "invoiceTitle": "Qaansheegasho"
   }
 }

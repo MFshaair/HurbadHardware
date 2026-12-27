@@ -453,5 +453,158 @@
       "MAGIC_LINK": "Sign in to Hurbad Hardware",
       "ACCOUNT_DELETION_SCHEDULED": "Your account deletion is scheduled"
     }
+  },
+  "checkout": {
+    "brand": "Hurbad Hardware",
+    "title": "Checkout",
+    "secure": "Secure checkout",
+    "help": "Need help? Chat on WhatsApp",
+    "backToCart": "Back to cart",
+    "summary": "Order summary",
+    "summaryShow": "Show order summary",
+    "summaryHide": "Hide order summary",
+    "steps": { "contact": "Contact", "delivery": "Delivery", "payment": "Payment", "review": "Review" },
+    "stepOf": "Step {current} of {total}",
+    "edit": "Edit",
+    "continue": "Continue",
+    "saving": "Saving…",
+    "contact": {
+      "title": "How can we reach you?",
+      "name": "Full name",
+      "namePlaceholder": "Your full name",
+      "phone": "Phone number",
+      "phoneHint": "We send order updates to this number.",
+      "email": "Email (optional)",
+      "emailHint": "For your invoice and receipts.",
+      "whatsappOptIn": "Send me order updates on WhatsApp",
+      "submit": "Continue to delivery"
+    },
+    "delivery": {
+      "title": "How would you like to receive your order?",
+      "delivery": "Delivery",
+      "pickup": "Pick up from the store",
+      "savedAddresses": "Saved addresses",
+      "newAddress": "Use a new address",
+      "saveAddress": "Save this address to my address book",
+      "city": "City",
+      "cityPlaceholder": "Choose your city",
+      "district": "District (optional)",
+      "street": "Street (optional)",
+      "landmark": "Nearest landmark",
+      "landmarkHint": "This helps our courier find you.",
+      "directions": "Extra directions (optional)",
+      "fee": "Delivery fee",
+      "free": "Free delivery",
+      "eta": "Arrives in {min}–{max} days",
+      "pickupHours": "Opening hours",
+      "pickupFree": "No delivery fee for store pickup.",
+      "submit": "Continue to payment"
+    },
+    "payment": {
+      "title": "How would you like to pay?",
+      "payerPhone": "Phone number to pay from",
+      "payerPhoneHint": "You will get a prompt on this number.",
+      "notes": "Order notes (optional)",
+      "loyaltyTitle": "Use your points",
+      "loyaltyBalance": "You have {points} points",
+      "loyaltyUse": "Use {points} points ({amount} off)",
+      "loyaltyMax": "You can use up to {points} points on this order.",
+      "loyaltyNone": "Collect points on this order and use them next time.",
+      "submit": "Continue to review"
+    },
+    "review": {
+      "title": "Check your order",
+      "items": "Items",
+      "contact": "Contact",
+      "deliverTo": "Deliver to",
+      "pickupAt": "Collect from",
+      "method": "Payment method",
+      "totalCharged": "Total charged",
+      "totalChargedHint": "You will be charged {amount}.",
+      "terms": "By placing this order you accept our terms and warranty policy.",
+      "place": "Place order",
+      "placing": "Placing your order…"
+    },
+    "errors": { "incomplete": "Please complete the earlier steps first.", "empty": "Your cart is empty." }
+  },
+  "payment": {
+    "methods": {
+      "EVC_PLUS": "EVC Plus",
+      "EDAHAB": "eDahab",
+      "MPESA": "M-Pesa",
+      "TELEBIRR": "Telebirr",
+      "CARD": "Visa / Mastercard",
+      "COD": "Cash on delivery"
+    },
+    "pay": { "title": "Complete your payment", "orderNumber": "Order {orderNumber}" },
+    "push": {
+      "title": "Confirm on your phone",
+      "body": "We sent a payment prompt to {phone}. Enter your PIN to approve it.",
+      "waiting": "Waiting for your confirmation…",
+      "secondsLeft": "{seconds} seconds left",
+      "expired": "The prompt expired before it was approved."
+    },
+    "redirect": {
+      "title": "Taking you to the payment page",
+      "body": "If nothing happens, use the button below.",
+      "cta": "Go to the payment page"
+    },
+    "cod": { "title": "Pay when you collect", "body": "Have {amount} ready when your order is handed over." },
+    "success": { "title": "Payment received", "body": "Taking you to your order…" },
+    "failed": {
+      "title": "The payment did not go through",
+      "body": "Nothing was charged. You can try again or choose another method."
+    },
+    "retry": "Try again",
+    "changeMethod": "Choose another method",
+    "chooseMethod": "Choose a payment method",
+    "status": {
+      "INITIATED": "Starting",
+      "PENDING": "Waiting",
+      "SUCCEEDED": "Paid",
+      "FAILED": "Failed",
+      "EXPIRED": "Expired",
+      "CANCELLED": "Cancelled",
+      "REFUNDED": "Refunded",
+      "PARTIALLY_REFUNDED": "Partly refunded"
+    }
+  },
+  "order": {
+    "confirmation": {
+      "title": "Thank you, your order is placed",
+      "number": "Order number",
+      "copy": "Copy",
+      "copied": "Copied",
+      "notified": "We sent the details to {contact}.",
+      "paid": "Payment received",
+      "pendingCod": "Pay when you collect or receive your order.",
+      "pendingPayment": "We are still waiting for your payment.",
+      "items": "What you ordered",
+      "deliverTo": "Delivering to",
+      "pickupAt": "Collect from",
+      "track": "Track your order",
+      "continue": "Continue shopping",
+      "invoice": "Download invoice"
+    },
+    "status": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "CONFIRMED": "Confirmed",
+      "PROCESSING": "Being prepared",
+      "SHIPPED": "Shipped",
+      "OUT_FOR_DELIVERY": "Out for delivery",
+      "DELIVERED": "Delivered",
+      "CANCELLED": "Cancelled",
+      "REFUNDED": "Refunded",
+      "PAYMENT_FAILED": "Payment failed"
+    },
+    "cancel": {
+      "cta": "Cancel this order",
+      "title": "Cancel order {orderNumber}?",
+      "reason": "Why are you cancelling?",
+      "confirm": "Yes, cancel it",
+      "keep": "Keep my order",
+      "done": "Your order has been cancelled."
+    },
+    "invoiceTitle": "Invoice"
   }
 }
