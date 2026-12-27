@@ -376,11 +376,30 @@ doesn't set `orderId` on the notification (unlike the `orders-post-payment` job'
 does), so that synchronous confirmation path won't get an invoice attached yet — needs a one-line
 `orderId: order.id` addition in the sibling's file.
 
+## Task 21 — Profile settings, verified phone change, notification prefs (HRN-125) — DONE
+
+`src/features/users/{schemas,service,actions,index}.ts`,
+`src/components/account/{profile-form,phone-change-dialog,notification-prefs-form}.tsx`,
+`src/app/[locale]/(account)/account/{settings,notifications}/page.tsx`. Committed `4c131bb`,
+pushed — no sibling overlap this round.
+
+- The real OTP module (Phase 0) exports `requestOtp`/`verifyOtp`, not the plan's
+  `issueOtp`/`verifyOtpCode`. `requestOtp` needs an `ip` (threaded from `ctx.ip`) and already
+  rate-limits by phone and by ip internally — no second action-level rate limit added on top.
+  `verifyOtp` always throws on failure, no boolean-returning path to also handle.
+- `PhoneInput`/`OtpInput`'s real signatures (no `value`/`id` props, callback-based) are nothing
+  like the plan's assumed controlled-input versions — `PhoneChangeDialog` shaped to match.
+- `z.string().email()` → `z.email()` (deprecated). Locale `<option>` labels moved into a small
+  object outside JSX (matching `LocaleSwitcher`'s own convention) to dodge the literal-JSX-text
+  lint rule. All three client components import their actions from `@/features/users/actions`
+  directly, not the barrel. Native `<select>`s for locale/currency, matching every other switcher
+  in this codebase.
+
 ## Remaining tasks
 
-Tasks 21–29 of `docs/plans/phase-04-notifications-account.md` (profile settings incl.
-phone-change OTP and notification prefs, delete-account flow in settings, loyalty page, reviews
-backend+UI, Q&A feature+UI, e2e journeys 6–8, final phase gate). Continuing in order.
+Tasks 22–29 of `docs/plans/phase-04-notifications-account.md` (delete-account flow in settings,
+loyalty page, reviews backend+UI, Q&A feature+UI, e2e journeys 6–8, final phase gate). Continuing
+in order.
 
 Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
 from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
