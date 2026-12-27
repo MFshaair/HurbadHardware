@@ -3,6 +3,7 @@
 import { MessageCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CompareButton } from '@/components/compare/compare-button';
+import { AddToCartButton } from '@/components/cart/add-to-cart-button';
 import { Button } from '@/components/ui/button';
 import type { Availability } from '@/features/catalog/dto';
 
@@ -43,6 +44,7 @@ export function PurchaseActions({
       data-variant-id={variantId}
       data-quantity={quantity}
     >
+      <AddToCartButton variantId={variantId} quantity={quantity} availability={availability} size="lg" />
       {availability === 'OUT_OF_STOCK' && (
         <Button variant="outline" disabled title={t('notifyMeSoon')}>
           {t('notifyMe')}
