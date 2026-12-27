@@ -529,7 +529,41 @@ Deviations:
 
 ## Remaining tasks
 
-Task 20, 29–30 (and the DB-dependent halves of 21, 23–28) need `pnpm test:int` and/or a running
-dev server against the test DB. Task 22 (messages, no DB) is also still open. Continuing per the
-supervisor's instruction to proceed through the rest of Phase 3. Next: Task 20 (Order DTO and the
-customer-facing order and payment actions).
+## Task 20 — Order DTO and the customer-facing order and payment actions (HRN-93) — DONE
+
+`src/features/orders/{dto,schemas,actions}.ts`, `src/features/payments/{schemas,actions}.ts`,
+`src/features/orders/index.ts`, `src/features/payments/{index,service}.ts` (modified),
+`tests/integration/orders/actions.test.ts` (7/7). Full gate green. Committed `0ebcd2d`, pushed.
+
+Deviations:
+- **Name clash, exactly as the plan anticipated**: Task 10 already exports a service function
+  named `pollPaymentStatus` from `@/features/payments`; this task adds an action of the same
+  name. Per the plan's own instruction, re-exported the service function as
+  `pollPaymentStatusService` and let the new action claim the plain name. Updated the one
+  existing caller, `tests/integration/payments/poll-reconcile.test.ts`, to import
+  `pollPaymentStatusService as pollPaymentStatus` so none of its call sites needed touching.
+- Zod v4 lint (same as Tasks 17/18): `z.string().cuid()` deprecated → `z.cuid2()` for
+  `orderId`/`paymentId` in `payments/schemas.ts`.
+- `fresh!` (plan's literal non-null assertion after re-fetching the order post-cancel in
+  `cancelMyOrder`) → an explicit `if (!fresh) throw …` instead, same `no-non-null-assertion`
+  constraint on `src/**` as Task 19.
+- `opts.locale` in `toOrderDetailDTO` is genuinely unused today (kept for signature stability per
+  the plan's own note) — named it `_opts` to satisfy `noUnusedParameters`.
+- Every real-API cross-check matched the plan exactly with no further adaptation needed:
+  `getOrderByNumber`/`OrderAggregate` (already built in Task 6, already including items, payments,
+  shipments+events, statusHistory, refunds, deliveryZone, warehouse), the `Shipment`/
+  `ShipmentEvent` schema, every `Order`/`OrderItem` field, `isOrderOwner`/`assertOrderAccess`
+  (Task 6), `cancelOrder`/`transition`'s existing FORBIDDEN-vs-NOT_FOUND authorization split
+  (Task 4/6 — the "customer cancellation" tests exercise already-shipped code, not anything new
+  here), and `isCancellableByCustomer` (Task 4).
+- No behavioural deviation from the plan's literal `toOrderDetailDTO`/`getOrder`/`cancelMyOrder`/
+  `retryPaymentService`/`retryPayment`/`pollPaymentStatus` logic — every test passed once the
+  above were in place. Full suite confirmed green (48 files / 332 integration tests, 79 files /
+  438 unit tests).
+
+## Remaining tasks
+
+Tasks 29–30 (and the DB-dependent halves of 21, 23–28) need `pnpm test:int` and/or a running dev
+server against the test DB. Task 22 (messages, no DB) is also still open. Continuing per the
+supervisor's instruction to proceed through the rest of Phase 3. Next: Task 21 (`__fake` route
+guard and the fake hosted-checkout page).
