@@ -767,8 +767,99 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 25–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 24–28 need a running dev server
-for full manual verification in addition to `pnpm test:int`/`pnpm typecheck`/`pnpm build`.
-Continuing per the supervisor's standing instruction to take the recommended option at routine
-decision points and keep going. Next: Task 25 (PaymentStep, PaymentMethodPicker, LoyaltySlider,
-ReviewStep).
+## Task 25 — `PaymentMethodPicker`, `LoyaltySlider`, `PaymentStep`, `ReviewStep` (HRN-98) — DONE
+
+`src/components/checkout/{PaymentMethodPicker,LoyaltySlider,PaymentStep,ReviewStep}.tsx`,
+`src/components/checkout/CheckoutView.tsx` (wired both into the stepper array, lifted `payerPhone`
+state), `src/components/ui/slider.tsx` (modified — see deviations),
+`tests/unit/components/checkout/{payment-step,review-step}.test.tsx` (11/11, 23/23 with the rest
+of `tests/unit/components/checkout/`). `pnpm typecheck`/`lint`/`test:unit` (89 files/475 tests)/
+`i18n:check` (542 keys, unchanged) all green; `pnpm test:int` unaffected (53 files/353 tests,
+frontend-only task). `pnpm build` could not be verified — see the pre-existing/unrelated build
+failure note below, same situation as Task 24. Committed `5a61191`, no sibling push to merge this
+time, pushed directly.
+
+Deviations:
+- **BotID re-confirmed to need no client token at all, so the plan's whole token-passing
+  mechanism was dropped.** The plan's `ReviewStep`/`CheckoutView` thread a
+  `botIdToken`/`setBotIDToken` value from a `<BotIdClient onToken={...}>` widget imported from
+  `@/components/ui/turnstile-widget`. Neither the widget file nor any `BotIdClient` export exists
+  anywhere in the repo (confirmed by `ls`/repo-wide grep), and `placeOrderSchema`
+  (`src/features/checkout/schemas.ts`, built in Task 17 per RECONCILIATION I6) takes only
+  `{payerPhone?: string}` — no token field at all, matching `placeOrder`'s real server-side
+  `verifyHuman({ip})` call (Task 19), which reads a header and needs nothing from the client.
+  Dropped the token prop from `ReviewStep`'s signature and the `placeOrder` call, and the
+  `botIdToken` state plus the `<BotIdClient>` render from `CheckoutView` entirely — there is
+  nothing for the client to collect or send.
+- Same real-`PhoneInput`-API rewrite as Tasks 23/24, applied to `PaymentStep`'s payer-phone field:
+  dropped the plan's `{id, value, onChange(v:string)}` usage. One consequence worth noting: the
+  real component has no controlled `value` prop, so the `payerPhone` lifted into `CheckoutView`
+  (and passed down into `PaymentStep`) can never be redisplayed if the user navigates back to this
+  step — only `onPayerPhoneChange` flows data out. Renamed the incoming prop binding to
+  `_payerPhone` in `PaymentStep` (kept in the type signature, since `ReviewStep` still needs the
+  value) with a comment explaining why it's otherwise unused, rather than quietly dropping it from
+  the interface the plan specifies.
+- `Price` is an async Server Component (same issue as `OrderSummary` in Task 23) and cannot be
+  used in `ReviewStep` (`'use client'`) — replaced with `formatMoney()` throughout.
+- **Real accessibility bug found and fixed in a shared UI primitive, not worked around.**
+  `src/components/ui/slider.tsx` (shadcn's default Radix wrapper, previously unused anywhere in
+  the repo) spreads an `aria-label` prop onto `SliderPrimitive.Root`, but the element that actually
+  carries `role="slider"` is the `Thumb`, several levels deeper — so a slider labelled the plan's
+  literal way (`<Slider aria-label={...} .../>`) has a root wrapper with a label nobody reads and
+  a thumb with no accessible name at all, failing `getByRole('slider', {name: ...})` outright
+  (confirmed first by the actual test failure, not assumed). Fixed the shared component itself:
+  extract `aria-label`/`aria-labelledby` out of the spread props and apply them to each
+  `SliderPrimitive.Thumb` instead of the Root. Safe to change since this file had no other
+  consumer yet (confirmed by repo-wide grep) — nothing else could regress.
+- Lint: `onValueChange={(v) => onChange(v as PaymentMethod)}` (`PaymentMethodPicker`) and
+  `onValueChange={([v]) => onChange(v ?? 0)}` (`LoyaltySlider`) are both
+  `no-confusing-void-expression` arrow-shorthand → wrapped in braces, same pattern as every prior
+  task.
+- Lint (test): `let resolve: (v: unknown) => void = () => {}` is `no-empty-function` → used the
+  established repo pattern instead (`tests/unit/components/cart/add-to-cart-button.test.tsx`'s
+  `let resolve!: (v: unknown) => void;`, a definite-assignment assertion with no initializer —
+  `no-non-null-assertion` is already off for `tests/**`).
+- **Test-structure fix needed for an exact-text assertion the plan's own literal component
+  structure could not satisfy.** The plan's `ReviewStep` line-item markup puts `line.name`,
+  `· `, `line.variantLabel`, ` × `, and `line.quantity` as sibling text/expression nodes inside one
+  `<span className="truncate">`. Testing Library's default text matcher only concatenates an
+  element's *own direct text-node children* (not nested elements' text), so that span's matched
+  text would be the whole joined line, never `line.name` alone — meaning `getByText('Galaxy S25')`
+  (an exact-match query, the test's own literal assertion) could not pass against the plan's own
+  literal structure, confirmed by the real test failure, not assumed. Fixed by giving `line.name`
+  its own wrapping `<span>` so it has no sibling text nodes of its own to pollute an exact match,
+  while keeping the visual line (name · variant × qty) exactly as in the plan. Applied the same
+  `<span aria-hidden>{'·'}</span>`/`{'×'}` wrapping already established for separators to both
+  punctuation marks in this line (the plan's own literal ` × ` is a bare non-whitespace `JSXText`
+  node too, same storefront-text lint issue as the `·` fixed in Task 23 — just not caught by lint
+  in the plan's draft).
+- No other behavioural deviation from the plan's literal `PaymentMethodPicker`/`LoyaltySlider`/
+  `PaymentStep`/`ReviewStep` logic (method/phone/loyalty/notes submission, items/address/method/
+  total-charged review, immediate-vs-push routing, STOCK_INSUFFICIENT surfacing, pending-button
+  state) — every test passed once the above were in place.
+
+**Second pre-existing, unrelated build failure found while verifying this task (same situation as
+Task 24's `node:crypto` one) — also flagged to the supervisor, not fixed here.** `pnpm build` now
+fails with a *different* error than Task 24's: `You're importing a component that needs
+"next/headers"`, trace `src/lib/action-context.ts → features/cart/queries.ts →
+features/cart/index.ts → features/orders/service.ts → features/orders/index.ts →
+src/components/track/track-form.tsx`. `track-form.tsx` is a `'use client'` component from the
+Phase 4 sibling's `/track` page (merged into this branch during Task 24's own push, see that
+task's note) that imports from the `@/features/orders` barrel, which transitively reaches
+`@/features/cart`'s `queries.ts` and that in turn imports `src/lib/action-context.ts`'s
+`cookies`/`headers` from `next/headers` — the same category of client/server boundary break as
+Task 24's `country-switcher.tsx` issue, just through a different barrel chain. Confirmed unrelated
+to this task's own files the same way: stashed all of Task 25's changes and reran `pnpm build` on
+the clean branch tip (`73e971c`) — identical failure. Task 25's plan step does list `pnpm build`
+explicitly (unlike Task 24's), but since the failure is confirmed pre-existing and entirely outside
+this task's own files, proceeded to commit and push anyway rather than block on a problem that
+isn't this task's to fix, and flagged it to the supervisor for the sibling's attention.
+
+## Remaining tasks
+
+Tasks 26–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 24–28 need a running dev server
+for full manual verification in addition to `pnpm test:int`/`pnpm typecheck`/`pnpm build` — and
+`pnpm build` itself is currently broken by two pre-existing, unrelated Phase 4 issues flagged to
+the supervisor (Task 24's and Task 25's notes above). Continuing per the supervisor's standing
+instruction to take the recommended option at routine decision points and keep going. Next: Task
+26 (Pay page — PayClient, PaymentPushWaiting, polling and retry).
