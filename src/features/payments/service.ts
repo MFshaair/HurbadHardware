@@ -1,9 +1,11 @@
+import { Prisma } from '@prisma/client';
 import type {
   CurrencyCode,
   Locale,
   OrderStatus,
   Payment,
   PaymentMethod,
+  PaymentProviderName,
   PaymentStatus,
 } from '@prisma/client';
 import { db, type Tx } from '@/lib/db';
@@ -439,4 +441,94 @@ export async function captureCodPayment(input: { orderId: string; actorId: strin
     actorId: input.actorId,
   });
   return updated;
+}
+
+/** 05 §6 / 11 §5 handleWebhook. Never returns a non-2xx once the event row exists. */
+export async function handleWebhook(providerName: PaymentProviderName, req: Request): Promise<Response> {
+  const verification = await getProvider(providerName).verifyWebhook(req);
+  if (!verification.ok || verification.providerEventId === '') {
+    logger.warn('webhook rejected at verification', { provider: providerName, type: verification.type });
+    return new Response(JSON.stringify({ ok: false }), {
+      status: 400,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+
+  // Idempotency: PaymentEvent (provider, providerEventId) is unique (03 §1).
+  let event;
+  try {
+    event = await db.paymentEvent.create({
+      data: {
+        provider: providerName,
+        providerEventId: verification.providerEventId,
+        type: verification.type,
+        payload: verification.payload as Prisma.InputJsonValue,
+      },
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      logger.info('duplicate webhook ignored', {
+        provider: providerName,
+        providerEventId: verification.providerEventId,
+      });
+      return new Response(JSON.stringify({ ok: true, duplicate: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw e;
+  }
+
+  try {
+    const payment = verification.paymentId
+      ? await db.payment.findUnique({ where: { id: verification.paymentId } })
+      : verification.providerRef
+        ? await db.payment.findFirst({
+            where: { provider: providerName, providerRef: verification.providerRef },
+          })
+        : null;
+    if (!payment)
+      throw new AppError(
+        'PAYMENT_NOT_FOUND',
+        'No payment matches this webhook',
+        { providerRef: verification.providerRef, paymentId: verification.paymentId },
+        404,
+      );
+
+    await db.paymentEvent.update({ where: { id: event.id }, data: { paymentId: payment.id } });
+    if (verification.status) {
+      await applyProviderResult(
+        payment.id,
+        {
+          status: verification.status,
+          amountMinor: verification.amountMinor,
+          currency: verification.currency,
+          providerRef: verification.providerRef,
+          receiptNumber: verification.receiptNumber,
+          failureCode: verification.failureCode,
+          failureMessage: verification.failureMessage,
+        },
+        'webhook',
+      );
+    }
+    await db.paymentEvent.update({ where: { id: event.id }, data: { processedAt: new Date(), error: null } });
+  } catch (e) {
+    const message =
+      e instanceof AppError ? `${e.code}: ${e.message}` : e instanceof Error ? e.message : 'unknown error';
+    logger.error('webhook processing failed', {
+      provider: providerName,
+      providerEventId: verification.providerEventId,
+      err: e,
+    });
+    await db.paymentEvent.update({
+      where: { id: event.id },
+      data: { processedAt: new Date(), error: message.slice(0, 500) },
+    });
+  }
+
+  // 11 §5: always 200 after the event is persisted; the reconciliation cron picks up anything left behind.
+  return new Response(JSON.stringify({ ok: true }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
 }

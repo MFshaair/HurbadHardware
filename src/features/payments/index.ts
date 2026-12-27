@@ -23,6 +23,7 @@ export {
 export {
   applyProviderResult,
   captureCodPayment,
+  handleWebhook,
   pollPaymentStatus,
   reconcilePending,
   startPayment,

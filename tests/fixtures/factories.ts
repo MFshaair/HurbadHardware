@@ -282,6 +282,9 @@ export async function createOrder(input: {
   userId?: string;
   cartToken?: string;
   country?: CountryCode;
+  currency?: CurrencyCode;
+  totalUsdCents?: number;
+  totalMinor?: number;
   fulfilmentType?: 'DELIVERY' | 'PICKUP';
   items?: { variantId: string; quantity: number; unitPriceUsdCents: number }[];
 }): Promise<Order> {
@@ -313,7 +316,7 @@ export async function createOrder(input: {
           }),
         )
       : [];
-  const total = itemData.reduce((s, i) => s + i.lineTotalUsdCents, 0) || 100_000;
+  const total = input.totalUsdCents ?? (itemData.reduce((s, i) => s + i.lineTotalUsdCents, 0) || 100_000);
   return db.order.create({
     data: {
       orderNumber: generateOrderNumber(),
@@ -321,11 +324,11 @@ export async function createOrder(input: {
       userId: input.userId ?? null,
       guestToken: input.cartToken ?? null,
       country,
-      currency: 'USD',
+      currency: input.currency ?? 'USD',
       exchangeRate: '1',
       subtotalUsdCents: total,
       totalUsdCents: total,
-      totalMinor: total,
+      totalMinor: input.totalMinor ?? total,
       contactName: 'Test Customer',
       contactPhone: '+252612345678',
       fulfilmentType: input.fulfilmentType ?? 'DELIVERY',
