@@ -6,6 +6,8 @@ import { createAction } from '@/lib/action';
 import { COOKIES, PREFERENCE_COOKIE_OPTIONS } from '@/lib/cookies';
 import { db } from '@/lib/db';
 import { defaultCurrencyForCountry } from '@/lib/geo';
+import { requestAccountDeletionSchema } from './schemas';
+import { requestAccountDeletionService } from './service';
 
 const schema = z.object({
   country: z.enum(['SO', 'KE', 'ET', 'DJ', 'UG']),
@@ -28,5 +30,15 @@ export const setCountryPreference = createAction({
       });
     }
     return { suggestedCurrency: currency };
+  },
+});
+
+export const requestAccountDeletion = createAction({
+  schema: requestAccountDeletionSchema,
+  auth: 'user',
+  handler: async (_input, ctx) => {
+    // `auth: 'user'` guarantees ctx.userId; the assertion keeps strict mode honest.
+    if (ctx.userId === null) throw new Error('unreachable: auth user');
+    await requestAccountDeletionService(ctx.userId);
   },
 });

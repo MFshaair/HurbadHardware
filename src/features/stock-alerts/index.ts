@@ -1,2 +1,2 @@
 export { subscribeStockAlert } from './actions';
-export { subscribeStockAlert as subscribeStockAlertService } from './service';
+export { subscribeStockAlert as subscribeStockAlertService, notifyBackInStock } from './service';

@@ -177,10 +177,40 @@ Deviations:
   double-sending — the intended "convergence" behaviour.
 - Lint: two `if (a && a.b)` patterns rewritten as optional chains.
 
+## Task 10 — Cron functions: reconcile, expire reservations, refresh rates, expire loyalty (HRN-114) — DONE
+
+`src/lib/inngest/functions/{payments-reconcile,inventory-expire-reservations,
+currency-refresh-rates,loyalty-expire}.ts`. Committed `f9eeecb`, pushed.
+
+`inventoryExpireReservationsHandler`'s test asserts `{expired: 4}` rather than the plan's
+assumed `{expired: 4, cancelledOrders: 1}`: the real `expireReservations()` (Phase 3,
+`src/features/inventory/reservations.ts`) returns only `{expired: number}`.
+
+## Task 11 — Cart abandonment sweep and hourly reminder job (HRN-115) — DONE
+
+`src/features/cart/abandonment.ts`, `src/lib/inngest/functions/cart-abandonment.ts`. Committed
+`b0c979c`, pushed.
+
+- `createProduct()` returns a bare `Product` with no `.variants` relation included; the test
+  fetches the created variant separately via `db.productVariant.findFirstOrThrow`, and passes
+  `variants` as a `VariantSpec[]` (`{priceUsdCents, stock}`), not the plan's bare count.
+- The plan's own test helper looped creating N `CartItem` rows at quantity 1 against the same
+  single variant for an `items: N` cart — `CartItem` has `@@unique([cartId, variantId])`, so
+  that always violates the unique constraint past the first row. Fixed to one row of quantity N,
+  which produces the same aggregated `itemCount`. (Same `createProduct`-shape issue recurred in
+  Task 12 below.)
+
+## Task 12 — Back-in-stock notifications, `inventory/restocked` job (HRN-116) — DONE
+
+`src/features/stock-alerts/service.ts` (added `notifyBackInStock` alongside the existing Phase 2
+`subscribeStockAlert`), `src/lib/inngest/functions/stock-back-in-stock.ts`. Committed `7979135`,
+pushed — no sibling overlap this round.
+
 ## Remaining tasks
 
-Tasks 10–29 of `docs/plans/phase-04-notifications-account.md` (Inngest cron functions, cart
-abandonment, back-in-stock notifications, account deletion/scrub job, order DTOs/queries/
-actions, OrderTimeline, public tracking page, account pages, reviews, Q&A, e2e journeys 6–8,
-final phase gate). Continuing in order; will flag the pending `reverseForOrder` wiring and
-invoice-attachment follow-ups again once their blocking sibling tasks ship.
+Tasks 13–29 of `docs/plans/phase-04-notifications-account.md` (account deletion/scrub job, order
+DTOs/queries/actions, OrderTimeline, public tracking page, account pages, reviews, Q&A, e2e
+journeys 6–8, final phase gate). Continuing in order; will flag the pending `reverseForOrder`
+wiring and invoice-attachment follow-ups again once their blocking sibling tasks ship, and will
+check the sibling's newly-landed `src/features/orders/{dto,actions}.ts` before starting Task 14
+(order DTOs) and Task 15 (order actions) to avoid duplicating what already exists.

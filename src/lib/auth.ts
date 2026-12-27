@@ -12,6 +12,7 @@ import { defaultCurrencyForCountry } from '@/lib/geo';
 import { getFakeChannel } from '@tests/fakes/fake-channel';
 import { verifyOtp } from '@/features/auth/otp';
 import { mergeGuestCartIntoUser } from '@/features/cart';
+import { cancelAccountDeletion } from '@/features/users';
 import { SESSION_MAX_AGE_CUSTOMER, SV_RECHECK_MS, sessionMaxAgeForRole } from '@/lib/auth.config';
 import { COOKIES } from '@/lib/cookies';
 import { db } from '@/lib/db';
@@ -209,6 +210,7 @@ const authConfig: NextAuthConfig = {
       const { cookies } = await import('next/headers');
       const cartToken = (await cookies()).get(COOKIES.cart)?.value;
       if (cartToken) await mergeGuestCartIntoUser(cartToken, user.id);
+      await cancelAccountDeletion(user.id); // F11: signing in within the grace period cancels it
       await db.user
         .update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
         .catch(() => undefined);

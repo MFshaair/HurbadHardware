@@ -293,6 +293,7 @@ export async function createOrder(input: {
   paidAt?: Date | null;
   loyaltyDiscountUsdCents?: number;
   loyaltyPointsRedeemed?: number;
+  contactName?: string;
 }): Promise<Order> {
   const country = input.country ?? 'SO';
   const warehouse = await db.warehouse.findFirstOrThrow({
@@ -335,7 +336,7 @@ export async function createOrder(input: {
       subtotalUsdCents: total,
       totalUsdCents: total,
       totalMinor: input.totalMinor ?? total,
-      contactName: 'Test Customer',
+      contactName: input.contactName ?? 'Test Customer',
       contactPhone: input.contactPhone ?? '+252612345678',
       contactEmail: input.contactEmail,
       whatsappOptIn: input.whatsappOptIn ?? false,
