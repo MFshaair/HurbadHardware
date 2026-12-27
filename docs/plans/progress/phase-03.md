@@ -279,8 +279,28 @@ Deviations:
   `staffActor()` test helper that creates a real `STAFF` user via `createUser({ role: 'STAFF' })`
   per test and uses its id.
 
+## Task 9 — `startPayment` and `applyProviderResult` (HRN-82) — DONE
+
+`src/features/payments/service.ts`, `tests/integration/payments/{start-payment,apply-result}.test.ts`
+(16/16, 21/21 including the already-passing registry test in the same directory). Committed
+`bc9bf02`, pushed.
+
+Deviations:
+- `tests/fixtures/factories.ts`'s `createOrder` factory (added in Task 5, extended in Task 6)
+  didn't yet take a `fulfilmentType` override; the "COD returns immediate PENDING" test needs a
+  PICKUP order so `isMethodAvailable`'s COD rule passes without a COD-enabled zone. Added
+  `fulfilmentType?: 'DELIVERY' | 'PICKUP'` to the factory (defaulting to `'DELIVERY'` as before).
+- `env.NEXT_PUBLIC_APP_URL` → `appUrl()` for the provider `returnUrl`, and `logger.<level>(msg,
+  fields)` call-site fixes, same as every prior task.
+- Lint: `rawInitResponse: result as unknown as object` → `rawInitResponse: result` (the Prisma
+  `Json?` field's input type already accepts the plain object; the cast was flagged as
+  unnecessary on both call sites).
+- No behavioural deviation from the plan's literal `startPayment`/`applyProviderResult` logic —
+  every test passed on the first full implementation attempt once the above were in place.
+
 ## Remaining tasks
 
-Tasks 9, 10, 15, 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need
-`pnpm test:int` and/or a running dev server against the test DB. Task 22 (messages, no DB) is
-also still open. Continuing in task order from Task 9 (startPayment, applyProviderResult).
+Tasks 10, 15, 16, 18–20, 29–30 (and the DB-dependent halves of 17, 21, 23–28) need `pnpm test:int`
+and/or a running dev server against the test DB. Task 22 (messages, no DB) is also still open.
+Stopping here per the supervisor's instruction to finish the in-flight task and report, rather than
+starting Task 10 next.
