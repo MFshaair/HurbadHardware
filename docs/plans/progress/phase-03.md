@@ -563,7 +563,46 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 29–30 (and the DB-dependent halves of 21, 23–28) need `pnpm test:int` and/or a running dev
-server against the test DB. Task 22 (messages, no DB) is also still open. Continuing per the
-supervisor's instruction to proceed through the rest of Phase 3. Next: Task 21 (`__fake` route
-guard and the fake hosted-checkout page).
+## Task 21 — `__fake` route guard and the fake hosted-checkout page (HRN-94) — DONE
+
+`src/app/%5F%5Ffake/{guard.ts,checkout/{page.tsx,actions.ts},order-admin/route.ts}`,
+`tests/integration/fake/guard.test.ts` (4/4). Full gate green, `pnpm build` confirms
+`/__fake/checkout` and `/__fake/order-admin` both compile and route correctly. Committed
+`d18f43d`, pushed as `3aad399` (merged one docs-only Phase 4 progress-note push, no conflict).
+
+Deviations:
+- **Source folder, not the plan's literal path.** The plan's files/imports all say
+  `src/app/__fake/...` / `@/app/__fake/...`. Checked the existing Phase 0 fake routes first
+  (`src/app/%5F%5Ffake/{messages,upload/[...key]}/route.ts`) and confirmed — including from
+  `docs/plans/progress/phase-00.md`'s own note — that Next.js App Router treats a leading-
+  underscore folder as private and excluded from routing, so the project's established
+  convention is to name the on-disk folder with the URL-encoded escape `%5F%5Ffake` (which Next
+  decodes back to `__fake` for routing purposes) rather than a literal `__fake` folder. Put every
+  new file under `src/app/%5F%5Ffake/` and every import/dynamic-`import()` as
+  `@/app/%5F%5Ffake/...`, matching `tests/unit/api/fake-routes.test.ts`'s existing pattern
+  exactly. A literal `src/app/__fake/` folder would have been silently excluded from Next's
+  routing and the route tests would not have found the real handler.
+- **`isFakeMode` doesn't live in `@/lib/providers`** (the plan's import) — confirmed (again) it is
+  exported from `@/lib/env`, alongside `env`. `guard.ts`'s `assertFakeMode`/`fakeModeOr404` both
+  also check `env.APP_ENV === 'production'`, matching the double condition the two existing fake
+  routes already use (`env.PROVIDER_MODE !== 'fake' || env.APP_ENV === 'production'`), for parity
+  rather than a narrower guard.
+- `order-admin/route.ts`'s `to: body.to as never` (plan's literal cast, used to bypass the
+  `OrderStatus` type entirely) → `to: body.to as OrderStatus`, a narrower and more honest
+  assertion; `transition()`'s own `canTransition` business logic still rejects an invalid value
+  with a normal `AppError`.
+- Lint: `String(formData.get('paymentId') ?? '')` flagged `no-base-to-string` (a `FormDataEntryValue`
+  can be a `File`, whose default stringification is useless) → a small `stringField()` helper
+  using a `typeof value === 'string'` guard instead of `String(...)`.
+- Lint (test file): `expect(() => assertFakeMode()).toThrow(...)` / `.not.toThrow()` are
+  `no-confusing-void-expression` (arrow shorthand returning `void`) → wrapped each in braces.
+- No behavioural deviation from the plan's literal guard/`fakePay`/`fakeFail`/order-admin logic —
+  every test passed once the above were in place.
+
+## Remaining tasks
+
+Tasks 22–28 (frontend) and 29–30 (e2e, phase gate) remain. Task 22 (messages, no DB) can proceed
+immediately; Tasks 23–28 need a running dev server for full manual verification in addition to
+`pnpm test:int`/`pnpm typecheck`/`pnpm build`. Continuing per the supervisor's instruction to
+proceed through the rest of Phase 3. Next: Task 22 (messages for checkout/payment/order, en+so,
+and the payment logos).
