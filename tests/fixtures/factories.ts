@@ -282,6 +282,7 @@ export async function createOrder(input: {
   userId?: string;
   cartToken?: string;
   country?: CountryCode;
+  fulfilmentType?: 'DELIVERY' | 'PICKUP';
   items?: { variantId: string; quantity: number; unitPriceUsdCents: number }[];
 }): Promise<Order> {
   const country = input.country ?? 'SO';
@@ -327,7 +328,7 @@ export async function createOrder(input: {
       totalMinor: total,
       contactName: 'Test Customer',
       contactPhone: '+252612345678',
-      fulfilmentType: 'DELIVERY',
+      fulfilmentType: input.fulfilmentType ?? 'DELIVERY',
       warehouseId: warehouse.id,
       statusHistory: { create: { from: null, to: input.status } },
       ...(itemData.length > 0 ? { items: { create: itemData } } : {}),
