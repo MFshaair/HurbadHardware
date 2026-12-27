@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { truncateAll } from '../truncate';
 import { requestNotification } from '@/features/notifications';
 
-describe('requestNotification (Phase 3 queue stub)', () => {
+describe('requestNotification', () => {
   beforeEach(truncateAll);
 
   it('inserts one QUEUED NotificationLog row with the dedupeKey', async () => {
@@ -31,7 +31,7 @@ describe('requestNotification (Phase 3 queue stub)', () => {
       templateKey: 'ORDER_CONFIRMED' as const,
       email: 'a@b.co',
       locale: 'en' as const,
-      vars: {},
+      vars: { orderNumber: 'HH-260910-FGHIJ', name: 'Amal', total: '$5.00', trackUrl: 'https://x/t2' },
       dedupeKey: 'ORDER_CONFIRMED:order_2',
     };
     await requestNotification(input);
