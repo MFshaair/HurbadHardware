@@ -17,7 +17,7 @@ export {
 } from './service';
 export { emitDomainEvent, type DomainEvent, type DomainEventName } from './events';
 export { toOrderDetailDTO, type OrderDetailDTO, type OrderItemDTO } from './dto';
-export { cancelMyOrder, getOrder } from './actions';
+export { cancelMyOrder, getOrder, listMyOrders as listMyOrdersAction, trackOrderPublic } from './actions';
 export {
   listMyOrders,
   getOrderTracking,
