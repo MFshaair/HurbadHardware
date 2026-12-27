@@ -28,7 +28,7 @@ import {
   warehouseForCountry,
 } from '@/features/inventory';
 import { getRate } from '@/features/currency';
-import { getBalance, getLoyaltySettings, maxRedeemablePoints } from '@/features/loyalty';
+import { getBalance, getLoyaltySettings, maxRedeemablePoints, reverseForOrder } from '@/features/loyalty';
 import { requestNotification } from '@/features/notifications';
 import { withUniqueOrderNumber } from './order-number';
 import { canTransition, type Actor } from './state-machine';
@@ -572,17 +572,7 @@ export async function transition(input: {
               data: { redemptionCount: { decrement: 1 } },
             });
           }
-          if (order.loyaltyPointsRedeemed > 0 && order.userId) {
-            await tx.loyaltyTransaction.create({
-              data: {
-                userId: order.userId,
-                type: 'REVERSAL',
-                points: order.loyaltyPointsRedeemed,
-                orderId: order.id,
-                note: `Cancelled ${order.orderNumber}`,
-              },
-            });
-          }
+          await reverseForOrder(order.id, tx);
           if (successfulPayment) {
             const requestedById = actorId ?? order.userId ?? (await getSystemActorUserId(tx));
             await tx.refund.create({
@@ -692,6 +682,7 @@ export async function transition(input: {
               true,
             );
           }
+          await reverseForOrder(order.id, tx);
           const refunded =
             order.payments.find((p) => p.status === 'REFUNDED' || p.status === 'PARTIALLY_REFUNDED') ??
             successfulPayment;
