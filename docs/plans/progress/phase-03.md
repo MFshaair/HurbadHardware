@@ -705,7 +705,70 @@ Deviations (all from cross-checking real component APIs the plan's literal code 
 
 ## Remaining tasks
 
-Tasks 24–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 24–28 need a running dev server
+## Task 24 — `DeliveryStep`, `AddressForm`, `PickupPicker` (HRN-97) — DONE
+
+`src/components/checkout/{AddressForm,PickupPicker,DeliveryStep}.tsx`,
+`src/components/checkout/CheckoutView.tsx` (wired `DeliveryStep` into the stepper array, replacing
+the second `null`), `tests/unit/components/checkout/delivery-step.test.tsx` (6/6, 12/12 with the
+rest of `tests/unit/components/checkout/`). Full gate green (87 files / 464 unit tests, 53 files /
+353 integration tests, i18n:check 542 keys — unchanged from Task 22, no new keys needed). Committed
+`12e4e39`, merged one more Phase 4 sibling push (`/track` page, `order-timeline`, `track-form`,
+`track-result` — no overlap), pushed as `27956dc`.
+
+Deviations:
+- Same real-`PhoneInput`-API rewrite established in Task 23 (`ContactStep`), applied again to
+  `AddressForm`: dropped the plan's `{id, value, onChange(v:string)}` usage for the real
+  `{label, defaultCountry, onChange({e164,valid})}` contract.
+- **Typecheck error the plan's literal `useForm<AddressInput>()` call would hit**: `AddressInput`
+  is `addressInputSchema`'s post-transform output (`district: string | null`), but `zodResolver`'s
+  actual `Resolver<...>` type is built from the schema's pre-transform input shape
+  (`district?: string | null | undefined`, from `.nullish().transform(...)` fields), so the two
+  don't line up. Fixed with `type AddressFormValues = z.input<typeof addressInputSchema>` and the
+  3-generic `useForm<AddressFormValues, unknown, AddressInput>()`, so `handleSubmit`'s callback
+  still receives the transformed `AddressInput` the rest of the component expects.
+- Dropped the plan's `<input type="hidden" {...form.register('country')} value={country} />` hack
+  as unnecessary — `country` is fixed via `defaultValues` and never changes in this form, so there
+  is nothing for a hidden input to sync.
+- Dropped the `pending` prop from `AddressFormProps` entirely: the plan declares it in the
+  component's TS interface summary but never actually uses it anywhere in its own implementation,
+  nor passes it from `DeliveryStep`'s own literal invocation — a genuine inconsistency in the plan
+  itself, not something this component needs.
+- **Test regression caught from the actual failing assertion, not assumed**: pre-filling
+  `AddressForm`'s `fullName` default from `state.session.contactName` (e.g. `"Cali"`) made
+  `userEvent.type()`'s keystrokes append to the existing text instead of replacing it (RTL's
+  `type()` does not clear a pre-filled input first), so the "submits a new address with the
+  landmark" test received `fullName: "CaliHodan Cabdi"` instead of `"Hodan Cabdi"`. Fixed by
+  dropping the `fullName` pre-fill (kept as `''`, the plan's own fallback) while keeping the
+  `phone` pre-fill from `state.session.contactPhone` — `PhoneInput` is never interacted with in
+  that test, so RHF's `defaultValues` for `phone` still submits correctly without being retyped.
+- Lint: `import { saveCheckoutDeliverySchema }` (only used in a `typeof` type position inside
+  `DeliveryStep.tsx`) → `import type { saveCheckoutDeliverySchema }` (`consistent-type-imports`);
+  `onSubmit={(address) => submit(...)}` void-expression arrow-shorthand → wrapped in braces, same
+  pattern as every prior task.
+- **Cross-session build failure investigated and conclusively ruled unrelated to this task.**
+  `pnpm build` fails on this branch with `UnhandledSchemeError: Reading from "node:crypto" is not
+  handled by plugins`, import trace `node:crypto → src/features/users/service.ts →
+  src/features/users/index.ts → src/components/layout/country-switcher.tsx`. Root-caused to the
+  Phase 4 sibling's already-merged commit `c5c9576` ("feat(users): account deletion request,
+  sign-in cancellation and PII scrub job"), which added `users/service.ts` with a top-level
+  `import { createHash } from 'node:crypto'`; that file is re-exported through the `@/features/
+  users` barrel, which `country-switcher.tsx` (a `'use client'` component, last touched by an
+  unrelated search-feature commit) already imports `setCountryPreference` from — pulling a
+  server-only Node builtin into the client bundle. Confirmed unrelated to Task 24 by stashing all
+  of this task's uncommitted changes and re-running `pnpm build` on the clean branch tip
+  (`5647f11`): it fails identically. Since both files belong to Phase 4, not this task, did not
+  edit them — flagged to the supervisor via `send_message` instead, per the standing instruction to
+  escalate real cross-session build-breaking issues rather than fix a sibling's file unilaterally.
+  Task 24's own plan step does not require `pnpm build` (only `typecheck`/`lint`/`test:unit`/
+  `i18n:check`, all green), so this did not block committing or pushing Task 24 itself.
+- No behavioural deviation from the plan's literal `DeliveryStep`/`AddressForm`/`PickupPicker`
+  logic (method toggle, saved-address reuse vs. new-address entry, pickup-location list, calling
+  `saveCheckoutDelivery`) — every test passed once the above were in place.
+
+## Remaining tasks
+
+Tasks 25–28 (frontend) and 29–30 (e2e, phase gate) remain. Tasks 24–28 need a running dev server
 for full manual verification in addition to `pnpm test:int`/`pnpm typecheck`/`pnpm build`.
 Continuing per the supervisor's standing instruction to take the recommended option at routine
-decision points and keep going. Next: Task 24 (DeliveryStep, AddressForm, PickupPicker).
+decision points and keep going. Next: Task 25 (PaymentStep, PaymentMethodPicker, LoyaltySlider,
+ReviewStep).
