@@ -85,6 +85,7 @@
     "resend": "^6.51.2",
     "sonner": "^2",
     "stripe": "^23.4.0",
+    "svix": "^2.11.2",
     "tailwind-merge": "^3",
     "twilio": "^5.13.1",
     "vaul": "^1",
