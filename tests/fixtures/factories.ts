@@ -12,9 +12,11 @@ import type {
   PromotionStatus,
   Role,
   User,
+  Warehouse,
 } from '@prisma/client';
 import { db } from '@/lib/db';
 import { buildOptionsKey } from '../../prisma/seed/lib';
+import { generateOrderNumber } from '@/features/orders/order-number';
 
 let counter = 0;
 const next = (): number => ++counter;
@@ -270,14 +272,65 @@ export async function createZone(input: {
   });
 }
 
-/**
- * Phase 3 (orders) implements this against `orders/service.ts createOrder`.
- * The signature is fixed here so Phase 1–2 tests can be written against it.
- */
-export declare function createOrder(input: {
+export async function warehouseByCode(code: string): Promise<Warehouse> {
+  return db.warehouse.findUniqueOrThrow({ where: { code } });
+}
+
+/** Persisted order row, bypassing the real `createOrder` transaction — for tests of later stages (Tasks 6+). */
+export async function createOrder(input: {
   status: OrderStatus;
   userId?: string;
   cartToken?: string;
   country?: CountryCode;
   items?: { variantId: string; quantity: number; unitPriceUsdCents: number }[];
-}): Promise<Order>;
+}): Promise<Order> {
+  const country = input.country ?? 'SO';
+  const warehouse = await db.warehouse.findFirstOrThrow({
+    where: { country, isActive: true },
+    orderBy: { code: 'asc' },
+  });
+  const items = input.items ?? [];
+  const itemData =
+    items.length > 0
+      ? await Promise.all(
+          items.map(async (i) => {
+            const v = await db.productVariant.findUniqueOrThrow({
+              where: { id: i.variantId },
+              include: { product: true },
+            });
+            return {
+              variantId: v.id,
+              productId: v.productId,
+              productName: v.product.name,
+              variantLabel: '',
+              sku: v.sku,
+              quantity: i.quantity,
+              unitPriceUsdCents: i.unitPriceUsdCents,
+              lineTotalUsdCents: i.unitPriceUsdCents * i.quantity,
+              warrantyMonths: v.product.warrantyMonths,
+            };
+          }),
+        )
+      : [];
+  const total = itemData.reduce((s, i) => s + i.lineTotalUsdCents, 0) || 100_000;
+  return db.order.create({
+    data: {
+      orderNumber: generateOrderNumber(),
+      status: input.status,
+      userId: input.userId ?? null,
+      guestToken: input.cartToken ?? null,
+      country,
+      currency: 'USD',
+      exchangeRate: '1',
+      subtotalUsdCents: total,
+      totalUsdCents: total,
+      totalMinor: total,
+      contactName: 'Test Customer',
+      contactPhone: '+252612345678',
+      fulfilmentType: 'DELIVERY',
+      warehouseId: warehouse.id,
+      statusHistory: { create: { from: null, to: input.status } },
+      ...(itemData.length > 0 ? { items: { create: itemData } } : {}),
+    },
+  });
+}
