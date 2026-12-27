@@ -27,6 +27,12 @@ Somali is written in Latin script. Keep these translations stable across phases.
 | Address           | Cinwaan               |
 | Quantity          | Tirada                |
 | Total             | Wadarta               |
+| Cash on delivery  | Lacag marka la keeno  |
+| Order number      | Lambarka dalabka      |
+| Total charged     | Wadarta lagaa qaadayo |
+| Points            | Dhibco                |
+| Invoice           | Qaansheegasho         |
+| Landmark          | Calaamadda ugu dhow   |
 
 Rules: use `en` number formatting for `so` (07 §1). Product names, brand names and units
 ("8 GB", "Wi-Fi 6", "IP68") stay in their original form.
