@@ -25,3 +25,9 @@ export {
 export type { CartIdentity } from './service';
 export { buildCartDTO, emptyCartDTO, loadCartAggregate, toCouponLines, toPricingLines } from './dto';
 export type { BuildCartDTOOptions, CartAggregate, CartDTO, CartLineDTO, CartTotalsDTO } from './dto';
+export {
+  findAbandonedCarts,
+  sendAbandonmentReminder,
+  runCartAbandonment,
+  type AbandonedCart,
+} from './abandonment';

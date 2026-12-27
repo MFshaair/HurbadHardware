@@ -6,6 +6,7 @@ import { paymentsReconcile } from './payments-reconcile';
 import { inventoryExpireReservations } from './inventory-expire-reservations';
 import { currencyRefreshRates } from './currency-refresh-rates';
 import { loyaltyExpire } from './loyalty-expire';
+import { cartAbandonment } from './cart-abandonment';
 
 export const functions: InngestFunction.Any[] = [
   notifyDispatch,
@@ -15,4 +16,5 @@ export const functions: InngestFunction.Any[] = [
   inventoryExpireReservations,
   currencyRefreshRates,
   loyaltyExpire,
+  cartAbandonment,
 ];
