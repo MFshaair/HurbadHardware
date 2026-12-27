@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import { PurchaseActions } from '@/components/catalog/purchase-actions';
 vi.mock('@/components/compare/compare-button', () => ({ CompareButton: () => <button>Compare</button> }));
+vi.mock('@/components/wishlist/wishlist-button', () => ({ WishlistButton: () => <button>Wishlist</button> }));
 
 describe('PurchaseActions', () => {
   it('uses the configured support number and includes product context for an out-of-stock variant', () => {
@@ -27,6 +28,7 @@ describe('PurchaseActions', () => {
           productName="Phone"
           variantLabel="Blue"
           categoryPath="phones"
+          inWishlist={false}
           supportWhatsapp="+252611111111"
           productUrl="https://example.com/en/p/phone"
         />

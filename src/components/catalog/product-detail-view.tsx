@@ -23,6 +23,7 @@ export function ProductDetailView({
   deliverySlot,
   ratingSlot,
   availabilitySlot,
+  inWishlist,
 }: {
   product: ProductDetailDTO;
   supportWhatsapp: string;
@@ -34,6 +35,8 @@ export function ProductDetailView({
   ratingSlot: ReactNode;
   /** Map of variantId → server-rendered AvailabilityBadge, so the badge stays localised. */
   availabilitySlot: Record<string, ReactNode>;
+  /** A7: whether the signed-in viewer already has this product wishlisted. */
+  inWishlist: boolean;
 }) {
   const t = useTranslations('catalog');
   const search = useTranslations('search');
@@ -116,6 +119,7 @@ export function ProductDetailView({
               productName={product.name}
               variantLabel={label}
               categoryPath={product.category.path}
+              inWishlist={inWishlist}
               supportWhatsapp={supportWhatsapp}
               productUrl={productUrl}
             />
