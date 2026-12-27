@@ -5,6 +5,17 @@ export {
   type OrderAddressSnapshot,
   type OrderFulfilment,
 } from './service';
+export {
+  assertOrderAccess,
+  cancelOrder,
+  cancelStalePendingOrders,
+  getOrderByNumber,
+  isOrderOwner,
+  transition,
+  type OrderAccessContext,
+  type OrderAggregate,
+} from './service';
+export { emitDomainEvent, type DomainEvent, type DomainEventName } from './events';
 export { ORDER_NUMBER_RE, generateOrderNumber, withUniqueOrderNumber } from './order-number';
 export {
   ORDER_TRANSITIONS,

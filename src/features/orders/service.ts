@@ -5,20 +5,34 @@ import {
   type CurrencyCode,
   type FulfilmentType,
   type Locale,
+  type Order,
+  type OrderStatus,
   type PaymentMethod,
+  type Role,
 } from '@prisma/client';
 import { db, type Tx } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { appUrl, env } from '@/lib/env';
 import { logger } from '@/lib/logger';
+import { formatMoney } from '@/lib/money';
 import { variantLabel } from '@/features/catalog';
 import { loadCartAggregate, toCouponLines, toPricingLines } from '@/features/cart';
 import { computeCartTotals } from '@/features/pricing';
 import type { PricingPromotionInput, PricingShippingInput } from '@/features/pricing';
 import { reserveRedemption, validateCoupon } from '@/features/coupons';
-import { getReservationMinutes, reserveForOrder, warehouseForCountry } from '@/features/inventory';
+import {
+  commitReservations,
+  getReservationMinutes,
+  releaseReservations,
+  reserveForOrder,
+  warehouseForCountry,
+} from '@/features/inventory';
 import { getRate } from '@/features/currency';
 import { getBalance, getLoyaltySettings, maxRedeemablePoints } from '@/features/loyalty';
+import { requestNotification } from '@/features/notifications';
 import { withUniqueOrderNumber } from './order-number';
+import { canTransition, type Actor } from './state-machine';
+import { emitDomainEvent, type DomainEvent } from './events';
 
 export interface OrderAddressSnapshot {
   fullName: string;
@@ -364,3 +378,410 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
     currency: input.currency,
   };
 }
+
+export interface OrderAccessContext {
+  userId: string | null;
+  role: Role | null;
+  cartToken: string;
+}
+const STAFF_ROLES: readonly Role[] = ['STAFF', 'MANAGER', 'ADMIN'];
+
+export function isOrderOwner(
+  order: { userId: string | null; guestToken: string | null },
+  ctx: OrderAccessContext,
+): boolean {
+  if (order.userId !== null) return ctx.userId === order.userId;
+  return order.guestToken !== null && order.guestToken !== '' && order.guestToken === ctx.cartToken;
+}
+
+/** 11 §2. Non-owners get NOT_FOUND, never FORBIDDEN — an order id must not be probeable. */
+export function assertOrderAccess(
+  order: { id: string; userId: string | null; guestToken: string | null },
+  ctx: OrderAccessContext,
+): void {
+  if (ctx.role !== null && STAFF_ROLES.includes(ctx.role)) return;
+  if (isOrderOwner(order, ctx)) return;
+  throw new AppError('NOT_FOUND', 'Order not found', { orderId: order.id }, 404);
+}
+
+const trackUrl = (o: { orderNumber: string; locale: Locale }) =>
+  `${appUrl()}/${o.locale}/track?order=${o.orderNumber}`;
+const payUrl = (o: { id: string; locale: Locale }) => `${appUrl()}/${o.locale}/checkout/pay/${o.id}`;
+
+type QueuedNotification = Parameters<typeof requestNotification>[0];
+
+/** D6: WhatsApp is only sent with consent; otherwise fall back to email. */
+function orderRecipient(order: {
+  userId: string | null;
+  contactPhone: string;
+  contactEmail: string | null;
+  whatsappOptIn: boolean;
+}) {
+  return {
+    userId: order.userId ?? undefined,
+    phone: order.whatsappOptIn ? order.contactPhone : undefined,
+    email: order.contactEmail ?? undefined,
+  };
+}
+
+const SYSTEM_ACTOR_SETTING_KEY = 'system.actorUserId';
+const SYSTEM_ACTOR_EMAIL = 'system@hurbad.local';
+
+/**
+ * RECONCILIATION C3 — system-initiated refunds (e.g. a guest order the system auto-cancels) are
+ * attributed to a locked ADMIN user, cached in `Setting['system.actorUserId']`. Self-healing:
+ * creates the user and the setting on first use rather than depending on a seed step running first.
+ */
+async function getSystemActorUserId(tx: Tx): Promise<string> {
+  const setting = await tx.setting.findUnique({ where: { key: SYSTEM_ACTOR_SETTING_KEY } });
+  if (typeof setting?.value === 'string') return setting.value;
+  const user = await tx.user.upsert({
+    where: { email: SYSTEM_ACTOR_EMAIL },
+    create: { email: SYSTEM_ACTOR_EMAIL, name: 'System', role: 'ADMIN' },
+    update: {},
+  });
+  await tx.setting.upsert({
+    where: { key: SYSTEM_ACTOR_SETTING_KEY },
+    create: { key: SYSTEM_ACTOR_SETTING_KEY, value: user.id },
+    update: { value: user.id },
+  });
+  return user.id;
+}
+
+/**
+ * 05 §1 — the only way an order changes status. Guard, mutate and run every side effect in one
+ * transaction; queue notifications and emit domain events only after the commit succeeds.
+ */
+export async function transition(input: {
+  orderId: string;
+  to: OrderStatus;
+  actor: Actor;
+  note?: string;
+  reason?: string;
+  now?: Date;
+}): Promise<Order> {
+  const now = input.now ?? new Date();
+  const notifications: QueuedNotification[] = [];
+  const events: DomainEvent[] = [];
+
+  const updated = await db.$transaction(
+    async (tx: Tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: input.orderId },
+        include: { payments: true, items: true, shipments: true, couponRedemption: true },
+      });
+      if (!order) throw new AppError('ORDER_NOT_FOUND', 'Order not found', { orderId: input.orderId }, 404);
+      if (order.status === input.to) return order; // idempotent
+
+      const codPayment = order.payments.find((p) => p.method === 'COD') ?? null;
+      const check = canTransition(
+        { status: order.status, fulfilmentType: order.fulfilmentType, hasCodPayment: codPayment !== null },
+        input.to,
+        input.actor,
+      );
+      if (!check.ok)
+        throw new AppError(
+          check.code,
+          check.reason,
+          { orderId: order.id, from: order.status, to: input.to },
+          check.code === 'FORBIDDEN' ? 403 : 409,
+        );
+
+      const actorId = input.actor.kind === 'staff' ? input.actor.userId : null;
+      const data: Prisma.OrderUpdateInput = { status: input.to };
+      const successfulPayment = order.payments.find((p) => p.status === 'SUCCEEDED') ?? null;
+      const isCod = codPayment !== null && successfulPayment === null;
+
+      switch (input.to) {
+        case 'CONFIRMED': {
+          await commitReservations(
+            tx,
+            { id: order.id, orderNumber: order.orderNumber, warehouseId: order.warehouseId },
+            actorId,
+          );
+          for (const item of order.items) {
+            await tx.product.update({
+              where: { id: item.productId },
+              data: { salesCount: { increment: item.quantity } },
+            });
+          }
+          if (!isCod) data.paidAt = order.paidAt ?? now;
+          events.push({
+            name: isCod ? 'order/confirmed' : 'order/paid',
+            data: { orderId: order.id, orderNumber: order.orderNumber },
+          });
+          notifications.push({
+            templateKey: 'ORDER_CONFIRMED',
+            ...orderRecipient(order),
+            locale: order.locale,
+            vars: {
+              orderNumber: order.orderNumber,
+              name: order.contactName,
+              total: formatMoney({ amount: order.totalMinor, currency: order.currency }, order.locale),
+              trackUrl: trackUrl(order),
+            },
+            dedupeKey: `ORDER_CONFIRMED:${order.id}`,
+          });
+          if (!isCod && successfulPayment) {
+            notifications.push({
+              templateKey: 'PAYMENT_RECEIVED',
+              ...orderRecipient(order),
+              locale: order.locale,
+              vars: {
+                orderNumber: order.orderNumber,
+                amount: formatMoney(
+                  { amount: successfulPayment.amountMinor, currency: successfulPayment.currency },
+                  order.locale,
+                ),
+                method: successfulPayment.method,
+                reference:
+                  successfulPayment.receiptNumber ?? successfulPayment.providerRef ?? successfulPayment.id,
+              },
+              dedupeKey: `PAYMENT_RECEIVED:${order.id}`,
+            });
+          }
+          break;
+        }
+
+        case 'PAYMENT_FAILED': {
+          // Reservations stay ACTIVE until expiry so the customer can retry (05 §8).
+          notifications.push({
+            templateKey: 'PAYMENT_FAILED',
+            ...orderRecipient(order),
+            locale: order.locale,
+            vars: { orderNumber: order.orderNumber, retryUrl: payUrl(order) },
+            dedupeKey: `PAYMENT_FAILED:${order.id}:${order.payments.length}`,
+          });
+          break;
+        }
+
+        case 'CANCELLED': {
+          await releaseReservations(
+            tx,
+            { id: order.id, orderNumber: order.orderNumber, warehouseId: order.warehouseId },
+            actorId,
+            true,
+          );
+          data.cancelledAt = now;
+          data.cancelReason = input.reason ?? input.note ?? 'Cancelled';
+
+          if (order.couponRedemption) {
+            await tx.couponRedemption.delete({ where: { id: order.couponRedemption.id } });
+            await tx.coupon.update({
+              where: { id: order.couponRedemption.couponId },
+              data: { redemptionCount: { decrement: 1 } },
+            });
+          }
+          if (order.loyaltyPointsRedeemed > 0 && order.userId) {
+            await tx.loyaltyTransaction.create({
+              data: {
+                userId: order.userId,
+                type: 'REVERSAL',
+                points: order.loyaltyPointsRedeemed,
+                orderId: order.id,
+                note: `Cancelled ${order.orderNumber}`,
+              },
+            });
+          }
+          if (successfulPayment) {
+            const requestedById = actorId ?? order.userId ?? (await getSystemActorUserId(tx));
+            await tx.refund.create({
+              data: {
+                orderId: order.id,
+                paymentId: successfulPayment.id,
+                amountMinor: successfulPayment.amountMinor,
+                currency: successfulPayment.currency,
+                amountUsdCents: successfulPayment.amountUsdCents,
+                status: 'REQUESTED',
+                reason: data.cancelReason,
+                restock: true,
+                requestedById,
+              },
+            });
+          }
+          events.push({
+            name: 'order/cancelled',
+            data: { orderId: order.id, orderNumber: order.orderNumber },
+          });
+          notifications.push({
+            templateKey: 'ORDER_CANCELLED',
+            ...orderRecipient(order),
+            locale: order.locale,
+            vars: { orderNumber: order.orderNumber, reason: data.cancelReason },
+            dedupeKey: `ORDER_CANCELLED:${order.id}`,
+          });
+          break;
+        }
+
+        case 'SHIPPED': {
+          const shipment = order.shipments[0];
+          if (!shipment)
+            throw new AppError(
+              'SHIPMENT_REQUIRED',
+              'Add a shipment before marking the order shipped',
+              { orderId: order.id },
+              409,
+            );
+          await tx.shipment.update({
+            where: { id: shipment.id },
+            data: { shippedAt: shipment.shippedAt ?? now },
+          });
+          notifications.push({
+            templateKey: 'ORDER_SHIPPED',
+            ...orderRecipient(order),
+            locale: order.locale,
+            vars: {
+              orderNumber: order.orderNumber,
+              carrier: shipment.carrierName,
+              trackingNumber: shipment.trackingNumber ?? '-',
+              trackUrl: trackUrl(order),
+            },
+            dedupeKey: `ORDER_SHIPPED:${order.id}`,
+          });
+          break;
+        }
+
+        case 'OUT_FOR_DELIVERY': {
+          notifications.push({
+            templateKey: 'ORDER_OUT_FOR_DELIVERY',
+            ...orderRecipient(order),
+            locale: order.locale,
+            vars: { orderNumber: order.orderNumber, supportWhatsapp: env.SUPPORT_WHATSAPP_E164 },
+            dedupeKey: `ORDER_OUT_FOR_DELIVERY:${order.id}`,
+          });
+          break;
+        }
+
+        case 'DELIVERED': {
+          data.deliveredAt = now;
+          if (codPayment && codPayment.status !== 'SUCCEEDED') {
+            await tx.payment.update({
+              where: { id: codPayment.id },
+              data: { status: 'SUCCEEDED', succeededAt: now },
+            });
+            data.paidAt = order.paidAt ?? now;
+          }
+          await tx.shipment.updateMany({
+            where: { orderId: order.id, deliveredAt: null },
+            data: { deliveredAt: now },
+          });
+          events.push({
+            name: 'order/delivered',
+            data: { orderId: order.id, orderNumber: order.orderNumber },
+          });
+          notifications.push({
+            templateKey: 'ORDER_DELIVERED',
+            ...orderRecipient(order),
+            locale: order.locale,
+            vars: {
+              orderNumber: order.orderNumber,
+              reviewUrl: `${appUrl()}/${order.locale}/account/orders/${order.orderNumber}`,
+            },
+            dedupeKey: `ORDER_DELIVERED:${order.id}`,
+          });
+          break;
+        }
+
+        case 'REFUNDED': {
+          const neverShipped: OrderStatus[] = ['CONFIRMED', 'PROCESSING'];
+          if (neverShipped.includes(order.status)) {
+            await releaseReservations(
+              tx,
+              { id: order.id, orderNumber: order.orderNumber, warehouseId: order.warehouseId },
+              actorId,
+              true,
+            );
+          }
+          const refunded =
+            order.payments.find((p) => p.status === 'REFUNDED' || p.status === 'PARTIALLY_REFUNDED') ??
+            successfulPayment;
+          notifications.push({
+            templateKey: 'REFUND_ISSUED',
+            ...orderRecipient(order),
+            locale: order.locale,
+            vars: {
+              orderNumber: order.orderNumber,
+              amount: formatMoney(
+                { amount: refunded?.amountMinor ?? order.totalMinor, currency: order.currency },
+                order.locale,
+              ),
+              method: refunded?.method ?? 'MANUAL',
+            },
+            dedupeKey: `REFUND_ISSUED:${order.id}`,
+          });
+          break;
+        }
+
+        default:
+          break; // PROCESSING and PENDING_PAYMENT have no side effects beyond the status row
+      }
+
+      const result = await tx.order.update({ where: { id: order.id }, data });
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId: order.id,
+          from: order.status,
+          to: input.to,
+          note: input.note ?? input.reason ?? null,
+          actorId,
+        },
+      });
+      return result;
+    },
+    { timeout: 20_000 },
+  );
+
+  for (const n of notifications) await requestNotification(n);
+  for (const e of events) await emitDomainEvent(e);
+  logger.info('order transitioned', { orderId: updated.id, to: updated.status, actor: input.actor.kind });
+  return updated;
+}
+
+/** O6 — customer cancellation entry point used by the `cancelMyOrder` action (Task 20). */
+export async function cancelOrder(input: { orderId: string; actor: Actor; reason: string }): Promise<Order> {
+  return transition({ orderId: input.orderId, to: 'CANCELLED', actor: input.actor, reason: input.reason });
+}
+
+/**
+ * 05 §8 — "Orders PENDING_PAYMENT > 24 h → CANCELLED by system."
+ * Called by the Phase 4 Inngest cron `inventory/expire-reservations` alongside `expireReservations()`.
+ */
+export async function cancelStalePendingOrders(now = new Date()): Promise<{ cancelled: number }> {
+  const cutoff = new Date(now.getTime() - 24 * 3_600_000);
+  const stale = await db.order.findMany({
+    where: { status: 'PENDING_PAYMENT', createdAt: { lt: cutoff } },
+    select: { id: true },
+  });
+  let cancelled = 0;
+  for (const o of stale) {
+    try {
+      await transition({
+        orderId: o.id,
+        to: 'CANCELLED',
+        actor: { kind: 'system' },
+        reason: 'Payment not completed within 24 hours',
+        now,
+      });
+      cancelled += 1;
+    } catch (e) {
+      logger.error('failed to cancel stale pending order', { orderId: o.id, err: e });
+    }
+  }
+  return { cancelled };
+}
+
+export async function getOrderByNumber(orderNumber: string) {
+  return db.order.findUnique({
+    where: { orderNumber },
+    include: {
+      items: true,
+      payments: { orderBy: { createdAt: 'desc' } },
+      shipments: { include: { events: { orderBy: { occurredAt: 'asc' } } } },
+      statusHistory: { orderBy: { createdAt: 'asc' } },
+      refunds: true,
+      deliveryZone: true,
+      warehouse: true,
+    },
+  });
+}
+export type OrderAggregate = NonNullable<Awaited<ReturnType<typeof getOrderByNumber>>>;
