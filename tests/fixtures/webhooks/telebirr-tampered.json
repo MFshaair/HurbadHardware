@@ -1,0 +1,13 @@
+{
+  "appid": "hurbad-app-id",
+  "merch_code": "220100",
+  "merch_order_id": "pay_test_1",
+  "notify_time": "2026-09-10T10:20:30Z",
+  "payment_order_id": "TB2609100001",
+  "sign_type": "SHA256WithRSA",
+  "total_amount": "9999.00",
+  "trade_no": "TB2609100001",
+  "trade_status": "Completed",
+  "trans_currency": "ETB",
+  "sign": "__SIGN_OF_ORIGINAL__"
+}
