@@ -7,11 +7,13 @@ import type {
   PaymentMethod,
   PaymentProviderName,
   PaymentStatus,
+  Refund,
 } from '@prisma/client';
 import { db, type Tx } from '@/lib/db';
 import { appUrl } from '@/lib/env';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import { convertUsdCents } from '@/lib/money';
 import { kv } from '@/lib/redis';
 import { extendReservations, getReservationMinutes, reReserveExpired } from '@/features/inventory';
 import { assertOrderAccess, transition, type OrderAccessContext } from '@/features/orders';
@@ -531,4 +533,160 @@ export async function handleWebhook(providerName: PaymentProviderName, req: Requ
     status: 200,
     headers: { 'content-type': 'application/json' },
   });
+}
+
+async function alreadyRefundedUsdCents(paymentId: string, excludeRefundId?: string): Promise<number> {
+  const agg = await db.refund.aggregate({
+    _sum: { amountUsdCents: true },
+    where: {
+      paymentId,
+      status: { in: ['REQUESTED', 'PROCESSING', 'SUCCEEDED', 'MANUAL'] },
+      ...(excludeRefundId ? { NOT: { id: excludeRefundId } } : {}),
+    },
+  });
+  return agg._sum.amountUsdCents ?? 0;
+}
+
+/** Applies a completed refund to the payment and, when it is full, to the order. */
+async function settleRefund(refund: Refund): Promise<void> {
+  const payment = await db.payment.findUniqueOrThrow({ where: { id: refund.paymentId } });
+  const refunded = await alreadyRefundedUsdCents(payment.id);
+  const full = refunded >= payment.amountUsdCents;
+  await db.payment.update({
+    where: { id: payment.id },
+    data: { status: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED' },
+  });
+  if (full) {
+    await transition({
+      orderId: refund.orderId,
+      to: 'REFUNDED',
+      actor: { kind: 'system' },
+      note: `refund ${refund.id}`,
+    });
+  }
+}
+
+/** 05 §6 requestRefund. Role is checked by the calling action (Phase 5); money rules live here. */
+export async function requestRefund(input: {
+  orderId: string;
+  paymentId: string;
+  amountUsdCents: number;
+  reason: string;
+  restock: boolean;
+  actorId: string;
+}): Promise<Refund> {
+  if (input.amountUsdCents <= 0)
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'Refund amount must be positive',
+      { amountUsdCents: input.amountUsdCents },
+      400,
+    );
+
+  const payment = await db.payment.findUnique({ where: { id: input.paymentId }, include: { order: true } });
+  if (payment?.orderId !== input.orderId)
+    throw new AppError(
+      'PAYMENT_NOT_FOUND',
+      'Payment not found for this order',
+      { paymentId: input.paymentId },
+      404,
+    );
+  if (!['SUCCEEDED', 'PARTIALLY_REFUNDED'].includes(payment.status)) {
+    throw new AppError(
+      'REFUND_UNSUPPORTED',
+      'Only a successful payment can be refunded',
+      { status: payment.status },
+      409,
+    );
+  }
+
+  const previously = await alreadyRefundedUsdCents(payment.id);
+  if (previously + input.amountUsdCents > payment.amountUsdCents) {
+    throw new AppError(
+      'REFUND_EXCEEDS_PAID',
+      'Refund exceeds the amount paid',
+      { paid: payment.amountUsdCents, alreadyRefunded: previously, requested: input.amountUsdCents },
+      409,
+    );
+  }
+
+  // 07 §3: refunds convert with the order's frozen rate, never a live one.
+  const amountMinor =
+    payment.currency === 'USD'
+      ? input.amountUsdCents
+      : convertUsdCents(input.amountUsdCents, payment.order.exchangeRate.toString(), payment.currency).amount;
+
+  const refund = await db.refund.create({
+    data: {
+      orderId: input.orderId,
+      paymentId: payment.id,
+      amountMinor,
+      currency: payment.currency,
+      amountUsdCents: input.amountUsdCents,
+      status: 'REQUESTED',
+      reason: input.reason,
+      restock: input.restock,
+      requestedById: input.actorId,
+    },
+  });
+  return executeRefund(refund.id);
+}
+
+export async function executeRefund(refundId: string): Promise<Refund> {
+  const refund = await db.refund.findUniqueOrThrow({ where: { id: refundId }, include: { payment: true } });
+  if (refund.status !== 'REQUESTED' && refund.status !== 'PROCESSING') return refund;
+
+  const provider = getProvider(refund.payment.provider);
+  let result: Awaited<ReturnType<NonNullable<typeof provider.refund>>>;
+  if (!provider.refund) {
+    result = { status: 'UNSUPPORTED', message: `${refund.payment.provider} does not support refunds` };
+  } else {
+    await db.refund.update({ where: { id: refundId }, data: { status: 'PROCESSING' } });
+    try {
+      result = await provider.refund({
+        paymentId: refund.paymentId,
+        providerRef: refund.payment.providerRef ?? refund.paymentId,
+        amountMinor: refund.amountMinor,
+        currency: refund.currency,
+        reason: refund.reason,
+        refundId: refund.id,
+      });
+    } catch (e) {
+      logger.error('provider refund call failed', { refundId, err: e });
+      result = { status: 'FAILED', message: e instanceof Error ? e.message : 'unknown error' };
+    }
+  }
+
+  const status =
+    result.status === 'UNSUPPORTED' ? 'MANUAL' : result.status === 'PENDING' ? 'PROCESSING' : result.status;
+  const updated = await db.refund.update({
+    where: { id: refundId },
+    data: { status, providerRef: result.providerRef ?? null },
+  });
+  if (status === 'SUCCEEDED') await settleRefund(updated);
+  logger.info('refund executed', { refundId, status, provider: refund.payment.provider });
+  return db.refund.findUniqueOrThrow({ where: { id: refundId } });
+}
+
+/** 05 §6 — an admin records the out-of-band reference and the refund completes. */
+export async function markRefundManual(input: {
+  refundId: string;
+  manualReference: string;
+  actorId: string;
+}): Promise<Refund> {
+  const refund = await db.refund.findUniqueOrThrow({ where: { id: input.refundId } });
+  if (refund.status !== 'MANUAL')
+    throw new AppError(
+      'REFUND_UNSUPPORTED',
+      'Only a MANUAL refund can be completed with a reference',
+      { status: refund.status },
+      409,
+    );
+  const updated = await db.refund.update({
+    where: { id: input.refundId },
+    data: { manualReference: input.manualReference, status: 'SUCCEEDED' },
+  });
+  await settleRefund(updated);
+  logger.info('manual refund recorded', { refundId: input.refundId, actorId: input.actorId });
+  return db.refund.findUniqueOrThrow({ where: { id: input.refundId } });
 }
