@@ -1,6 +1,8 @@
 import type {
+  Cart,
   CountryCode,
   Coupon,
+  CurrencyCode,
   DeliveryZone,
   Order,
   OrderStatus,
@@ -207,6 +209,30 @@ export async function createPromotion(input: {
       endsAt: input.endsAt ?? new Date(Date.now() + 86_400_000),
       status: input.status ?? 'ACTIVE',
       badgeText: input.badgeText ?? null,
+    },
+  });
+}
+
+export async function createCartWith(input: {
+  token: string;
+  userId?: string;
+  lines?: { variantId: string; quantity: number; unitPriceUsdCentsSeen: number }[];
+  couponId?: string;
+  currency?: CurrencyCode;
+  contactPhone?: string;
+  contactEmail?: string;
+  lastActivityAt?: Date;
+}): Promise<Cart> {
+  return db.cart.create({
+    data: {
+      token: input.token,
+      userId: input.userId ?? null,
+      couponId: input.couponId ?? null,
+      currency: input.currency ?? 'USD',
+      contactPhone: input.contactPhone ?? null,
+      contactEmail: input.contactEmail ?? null,
+      lastActivityAt: input.lastActivityAt ?? new Date(),
+      items: { create: input.lines ?? [] },
     },
   });
 }
