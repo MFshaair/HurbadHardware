@@ -275,8 +275,29 @@ keys).
 `src/features/orders/service.ts`'s `transition()`, so the Task 8 follow-up flagged earlier is
 now fully resolved.
 
+## Task 17 — Public order tracking page `/[locale]/track` (HRN-121) — DONE
+
+`src/components/track/{track-form,track-result}.tsx`, `src/app/[locale]/(shop)/track/page.tsx`.
+Committed `699853f`, pushed — no sibling overlap this round. Full gate green (458 unit, 353
+integration across 53 files, 542 i18n keys).
+
+- No `BotIdClient` / client-side bot token anywhere in this codebase — `verifyHuman(ctx)` is the
+  invisible, server-side BotID check, already wired into `trackOrderPublic` (Task 15). Dropped the
+  plan's entire client token-widget flow; submit is disabled until the order number and phone are
+  both present/valid instead.
+- `PhoneInput`'s real signature (`{label, defaultCountry, onChange: (v: {e164, valid}) => void,
+  name, ...}`) is nothing like the plan's assumed `<PhoneInput id value onChange required />` —
+  `TrackForm`'s phone state and handler shaped to match the real component.
+- `errors.ORDER_NOT_FOUND` (404) already existed in `errors.ts` and both locale files; nothing to
+  add there.
+- Reused `order.status.*`/`OrderTimeline` from Task 16 (`useTranslations('order')`, not the plan's
+  invented `account` namespace); kebab-case files per RECONCILIATION A7; real Tailwind utility
+  classes with `dark:` variants. Added only a new top-level `track` namespace to both locale files.
+
 ## Remaining tasks
 
-Tasks 17–29 of `docs/plans/phase-04-notifications-account.md` (public tracking page, account
-pages, reviews, Q&A, e2e journeys 6–8, final phase gate). Continuing in order; will flag the
-pending invoice-attachment follow-up again once Task 28 (sibling's Phase 3 scope) ships.
+Tasks 18–29 of `docs/plans/phase-04-notifications-account.md` (account layout/overview, account
+orders list/detail/cancel, address book, profile settings incl. phone-change OTP and notification
+prefs, delete-account flow in settings, loyalty page, reviews backend+UI, Q&A feature+UI, e2e
+journeys 6–8, final phase gate). Continuing in order; will flag the pending invoice-attachment
+follow-up again once Task 28 (sibling's Phase 3 scope) ships.
