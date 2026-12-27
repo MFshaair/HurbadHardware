@@ -395,11 +395,23 @@ pushed — no sibling overlap this round.
   directly, not the barrel. Native `<select>`s for locale/currency, matching every other switcher
   in this codebase.
 
+## Task 22 — Loyalty balance, expiry warning and ledger page (HRN-126) — DONE
+
+`src/features/loyalty/{actions,index}.ts`, `src/components/account/loyalty-ledger.tsx`,
+`src/app/[locale]/(account)/account/loyalty/page.tsx`. Committed `b0d7ab2`, pushed — no sibling
+overlap this round.
+
+**Real bug found and fixed in the plan's own literal code**: "100 points = USD 1 ⇒ 1 point = 1
+USD cent" (the comment is right), but the plan's `worth` calculation was
+`Math.floor(balance / 100) * 100`, which rounds the balance DOWN to the nearest whole dollar
+before formatting it as cents — a 1299-point balance would render as $12.00, not $12.99. Since
+1 point already equals 1 cent, the balance needs no conversion at all; confirmed against the
+plan's own test fixture, which asserts $12.99 and only passes with the direct mapping.
+
 ## Remaining tasks
 
-Tasks 22–29 of `docs/plans/phase-04-notifications-account.md` (delete-account flow in settings,
-loyalty page, reviews backend+UI, Q&A feature+UI, e2e journeys 6–8, final phase gate). Continuing
-in order.
+Tasks 23–29 of `docs/plans/phase-04-notifications-account.md` (delete-account flow in settings,
+reviews backend+UI, Q&A feature+UI, e2e journeys 6–8, final phase gate). Continuing in order.
 
 Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
 from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
