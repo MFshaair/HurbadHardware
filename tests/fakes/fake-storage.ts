@@ -10,6 +10,12 @@ export class FakeStorage implements ObjectStorage {
     return { url: `/__fake/upload/${key}` };
   }
 
+  async presignDownload(key: string, expiresSeconds: number, downloadFilename?: string): Promise<string> {
+    const qs = new URLSearchParams({ exp: String(expiresSeconds) });
+    if (downloadFilename) qs.set('filename', downloadFilename);
+    return `/__fake/download/${key}?${qs.toString()}`;
+  }
+
   publicUrl(key: string): string {
     return `https://${this.mediaHost}/storage/v1/object/public/media/${key}`;
   }
