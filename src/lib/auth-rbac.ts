@@ -1,17 +1,13 @@
-import type { Role } from '@prisma/client';
 import type { Session } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { ROLE_RANK, hasStrongAmr } from '@/lib/action';
+import { hasStrongAmr } from '@/lib/action';
+import { ROLE_RANK, roleRank } from '@/lib/roles';
 import { AppError } from '@/lib/errors';
 
-export { ROLE_RANK, hasStrongAmr };
+export { ROLE_RANK, roleRank, hasStrongAmr };
 export type StaffLevel = 'STAFF' | 'MANAGER' | 'ADMIN';
-
-export function roleRank(role: Role | null | undefined): number {
-  return role ? ROLE_RANK[role] : -1;
-}
 
 const SIGN_IN = '/en/sign-in?next=/admin';
 

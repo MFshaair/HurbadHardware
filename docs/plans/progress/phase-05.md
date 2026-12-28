@@ -134,3 +134,47 @@ Same real-token swap as Tasks 1–3 for the rest of the plan's non-existent clas
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 108 files/521 tests; `pnpm
 test:int` 62 files/402 tests; `pnpm build` clean, all green.
+
+## Task 5 — Audit serialisation, audit log query, JSON diff viewer (HRN-139) — DONE
+
+Commit: `bd2418f`
+
+**Two real, load-bearing findings** (not routine token-swapping this time):
+
+1. `createAction()` (`src/lib/action.ts`) already dynamically imports `writeAuditLog` from
+   `@/features/admin/audit` whenever an action is configured with `audit` — `typecheck` caught this
+   the moment `audit.ts` existed without that export (`Property 'writeAuditLog' does not exist`).
+   This was a dormant forward reference from an earlier phase: no action before this phase ever set
+   `audit`, so the dynamic `import('@/features/admin/audit')` never actually ran until now.
+   Implemented `writeAuditLog` to persist a real `AuditLog` row, reusing the same
+   strip-secrets/convert-dates-and-decimals logic `serializeForAudit` already has (factored out the
+   shared recursive `ser()` helper rather than duplicating it).
+2. A real client/server boundary break, the same class of bug Phase 3/4 each hit once before:
+   `AdminSidebar` (`'use client'`) imports `nav.ts`, which imported `ROLE_RANK` from
+   `auth-rbac.ts` — which pulls in `auth.ts`/`action-context.ts`'s server-only `next/headers` and
+   `botid/server` usage. `pnpm build` failed across the *entire* admin shell (not just this task's
+   files) with "You're importing a component that needs next/headers... not supported in the
+   pages/ directory." Fixed by pulling `ROLE_RANK`/`roleRank` into a new, genuinely
+   dependency-free `src/lib/roles.ts`; `action.ts` and `auth-rbac.ts` now both re-export from it
+   (no breaking change to either's public surface), and `nav.ts` imports directly from it instead
+   of through `auth-rbac.ts`.
+
+**Verified live, not just by the test suite**: reseeded the test DB (`pnpm exec tsx
+--env-file=.env.local prisma/seed/index.ts`), created a one-off ADMIN user directly, started
+`pnpm start` in fake mode, and drove a real magic-link sign-in through `/__fake/messages` with a
+throwaway Playwright script (written, run, and deleted — not a permanent e2e spec) to confirm
+`/admin/audit` actually renders: the real sidebar/topbar/user-menu shell, the toolbar filters, and
+the `AdminDataTable` showing real `AuditLog` rows with working pagination. This is the first task
+in the phase where `/admin` has an actual `page.tsx`, so it's the first point a real render could
+be checked at all.
+
+Everything else (the diff algorithm, the STRIP set, `AuditAction` enum values, the `AuditLog`
+model's fields, `Dialog`/`JsonDiff` component shapes) matched the plan as written, once `z.enum([...])`
+was used instead of the plan's `z.nativeEnum(AuditAction)` (this codebase's established convention
+for every other Prisma-enum-backed Zod field — confirmed by grepping every existing `schemas.ts`).
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 110 files/525 tests; `pnpm
+test:int` 63 files/403 tests; `pnpm build` clean with `/admin/audit` now a real compiled route;
+live Playwright smoke check as described above. Re-ran the full unit+integration suite again after
+the `action.ts`/`auth-rbac.ts` shared-file changes specifically, since both are used everywhere —
+all still green.

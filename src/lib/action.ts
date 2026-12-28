@@ -4,10 +4,11 @@ import { resolveRequestContext } from '@/lib/action-context';
 import { AppError, isAppError, type ActionResult } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { rateLimit, type RateLimitName } from '@/lib/ratelimit';
+import { ROLE_RANK } from '@/lib/roles';
 
 export type AuthLevel = 'public' | 'user' | 'staff' | 'manager' | 'admin';
 
-export const ROLE_RANK: Record<Role, number> = { CUSTOMER: 0, STAFF: 1, MANAGER: 2, ADMIN: 3 };
+export { ROLE_RANK };
 const REQUIRED_RANK: Record<Exclude<AuthLevel, 'public' | 'user'>, number> = {
   staff: 1,
   manager: 2,

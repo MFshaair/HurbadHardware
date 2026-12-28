@@ -18,7 +18,7 @@ import {
   BarChart3,
   type LucideIcon,
 } from 'lucide-react';
-import { ROLE_RANK } from '@/lib/auth-rbac';
+import { ROLE_RANK } from '@/lib/roles';
 
 export interface NavItem {
   href: string;
