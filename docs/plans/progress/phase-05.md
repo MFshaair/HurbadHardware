@@ -178,3 +178,50 @@ test:int` 63 files/403 tests; `pnpm build` clean with `/admin/audit` now a real 
 live Playwright smoke check as described above. Re-ran the full unit+integration suite again after
 the `action.ts`/`auth-rbac.ts` shared-file changes specifically, since both are used everywhere —
 all still green.
+
+## Task 6 — Storage `presignDownload`, `/api/uploads/sign`, `completeUpload` with blur placeholder (HRN-140) — DONE
+
+Commit: `a53811a`
+
+**RECONCILIATION D3 in full effect**: `/api/uploads/sign/route.ts` and `src/features/media/
+schemas.ts`'s `signUploadSchema` already exist, built by Phase 4 Task 24 — staff gating for
+`product`/`brand`/`banner`, open to any signed-in user for `review` with a required, ownership-
+checked `productId`, already covered end to end by the pre-existing
+`tests/integration/uploads/sign-review.test.ts` (6 tests). Did not touch the route or recreate its
+schema; only extended `schemas.ts` with `completeUploadSchema`/`reorderMediaSchema`/
+`deleteMediaSchema` (matching the file's own `z.cuid2()` convention for id fields, not the plan's
+guessed `z.string().trim().min(1)`), and skipped the plan's own `tests/unit/features/media/
+schemas.test.ts` and its `signUploadSchema`-focused `upload-sign.test.ts` entirely — both would
+have duplicated coverage the existing tests already have, under field/export names
+(`MAX_UPLOAD_BYTES`, `ALLOWED_UPLOAD_TYPES`, a `/^products\/\d{4}\/\d{2}\//` dated-key format) that
+don't match the real file (`UPLOAD_MAX_BYTES`/`UPLOAD_CONTENT_TYPES` re-exported from
+`storage/ports.ts`, undated hex keys). Wrote `tests/integration/media/complete-upload.test.ts`
+instead, covering exactly the genuinely new service functions (`completeUpload`, `reorderMedia`,
+`deleteMedia`).
+
+`presignDownload` added to `ObjectStorage` (`get()` already existed, from Phase 3 Task 28).
+`R2Storage`'s real implementation uses Supabase Storage's own `createSignedUrl(key, expiresIn,
+{download})` — not `@aws-sdk/client-s3`'s `GetObjectCommand`/`getSignedUrl` the plan's draft
+assumed, since this project's storage is genuinely Supabase end to end (RECONCILIATION I3),
+confirmed by reading `r2.ts`'s existing methods before writing this one, not by trusting the plan.
+
+New dependencies, neither previously present: `plaiceholder`, `sharp`. Generated the checked-in
+fixture image (`tests/fixtures/images/sample-800x600.png`) with a throwaway generator script,
+confirming `sharp`'s native binary genuinely works in this sandbox (produced a real 800×600 PNG)
+before trusting it inside `completeUpload`.
+
+**One real TypeScript inference bug, not a style nit**: inside the object literal passed to
+`createAction()`, an inline `audit.entityId` callback's second parameter inferred as `unknown`
+instead of the handler's resolved output type — and that same `unknown` leaked into the whole
+action's exported `ActionResult<unknown>` return type, breaking `MediaUploader.tsx`'s use of
+`adminCompleteUpload`'s result. This is the *first* real usage of `audit` in any `createAction`
+call with an `entityId` callback whose second parameter is actually used (every other action in
+the codebase ignores it with `_output`), which is why it never surfaced before this task. Fixed
+with an explicit parameter type annotation (`(_input, out: CompletedMedia) => out.id`) rather than
+a type-suppressing cast. A related, smaller instance: passing a named interface value
+(`DeletedMedia`) directly to `serializeForAudit(entity: Record<string, unknown>)` fails TS's
+missing-index-signature check that a fresh object-literal spread (`{ ...media }`) does not; fixed
+the same way at both call sites.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 110 files/526 tests; `pnpm
+test:int` 64 files/407 tests; `pnpm build` clean.
