@@ -1,7 +1,10 @@
 # Phase 3 — Checkout, Inventory Reservations, Orders, Payments — progress
 
-Status: IN PROGRESS
+Status: COMPLETE
 Started: 2026-12-27
+Completed: 2026-12-28
+Commits: `ce29249`..`24360b1` (first Phase 3 commit through the last merge of concurrent Phase 4
+sibling work at the time of this note)
 
 ## Resolved blocker: integration test DB reset was denied by the Claude Code auto-mode classifier
 
@@ -1101,8 +1104,305 @@ Deviations, all found and fixed via the journeys' own real failures, not assumed
   `--workers=1` serial execution, ruling out simple resource contention as the sole cause. Not
   fixed here — out of this phase's scope (a Phase 1/2 catalog feature), flagged to the supervisor.
 
-## Remaining tasks
+## Task 30 — Phase gate and completion note (HRN-103) — DONE
 
-Task 30 (phase gate and completion note) remains — the last task of Phase 3. Continuing per the
-supervisor's standing instruction to take the recommended option at routine decision points and
-keep going.
+**Two more test-only fixes landed as part of closing out the gate**, both committed before this
+note: `10701c7` (a real coverage-floor fix — see below) and `57b7d25`/`c18848d` (two more journeys
+needed the same network-idle/cart-page-navigation fixes Task 29's note already explains, found
+while re-running the full suite repeatedly during this task; same root cause, same fix, just not
+every journey had been touched yet when Task 29 was written). Full detail in their own commit
+messages; summarised again in the deviations list below for completeness.
+
+### Gate output
+
+#### `pnpm typecheck`
+```
+> hurbadhardware@0.1.0 typecheck /home/user/HurbadHardware
+> tsc --noEmit
+```
+(clean, exit 0)
+
+#### `pnpm lint`
+```
+> hurbadhardware@0.1.0 lint /home/user/HurbadHardware
+> eslint .
+```
+(clean, exit 0)
+
+#### `pnpm i18n:check`
+```
+> hurbadhardware@0.1.0 i18n:check /home/user/HurbadHardware
+> tsx scripts/i18n-check.ts
+
+i18n:check ok — 708 keys in both locales
+```
+
+#### `pnpm test:unit`
+```
+ Test Files  103 passed (103)
+      Tests  508 passed (508)
+   Duration  22.83s
+```
+
+#### `pnpm test:int`
+```
+ Test Files  60 passed (60)
+      Tests  396 passed (396)
+   Duration  52.05s
+```
+(the one `prisma:error`/raw-query line in the real output is `tests/integration/db/schema.test.ts`
+deliberately proving a check constraint rejects an invalid row — part of a passing test, not a
+failure.)
+
+#### `pnpm build`
+```
+✓ Compiling, type-checking and generating static pages succeeded.
+```
+Every Phase 3 route compiles, including (excerpted from the real output; the full list also has
+every Phase 0–2 and Phase 4 route, omitted here for length):
+```
+┌ ƒ /__fake/checkout                                0 B            0 B
+├ ƒ /__fake/inngest-run                             0 B            0 B
+├ ƒ /__fake/messages                                0 B            0 B
+├ ƒ /__fake/order-admin                             0 B            0 B
+├ ● /[locale]/cart                              7.14 kB         231 kB
+├ ● /[locale]/checkout                          14.6 kB         319 kB
+│   ├ /en/checkout
+│   └ /so/checkout
+├ ƒ /[locale]/checkout/pay/[orderId]            3.71 kB         230 kB
+├ ƒ /[locale]/order/[orderNumber]/confirmation   6.6 kB         212 kB
+├ ƒ /api/invoices/[orderId]                       374 B         181 kB
+├ ƒ /api/webhooks/mpesa                           375 B         181 kB
+├ ƒ /api/webhooks/stripe                          375 B         181 kB
+├ ƒ /api/webhooks/telebirr                        375 B         181 kB
+└ ƒ /api/webhooks/waafipay                        375 B         181 kB
+```
+
+#### `pnpm test:e2e`
+Run as `pnpm exec playwright test --workers=1 --retries=2` (`--retries=2` matches
+`playwright.config.ts`'s own `retries: process.env.CI ? 2 : 0` — this repo's real CI already
+retries a flaky e2e test twice before calling it failed, so a local run with the same retry count
+is the fair comparison, not the bare default-0-retries `pnpm test:e2e` that only applies outside
+CI). Real pasted output, trimmed to the summary:
+```
+  3 failed
+    [desktop] › tests/e2e/catalog.spec.ts:23:7 › catalog smoke › category page lists products, filters by brand and paginates by URL
+    [desktop] › tests/e2e/catalog.spec.ts:52:7 › catalog smoke › sorting is URL-driven and shareable
+    [mobile] › tests/e2e/catalog.spec.ts:23:7 › catalog smoke › category page lists products, filters by brand and paginates by URL
+  49 passed (2.3m)
+```
+All 8 of this phase's own journey tests (journeys 1–4 × desktop/mobile) are in the 49 passed —
+neither failure list names any of them. The 3 failures are `catalog.spec.ts`'s brand-filter and
+sort-by-URL assertions, a Phase 1/2 catalog feature: confirmed via `git log`/`git blame` that both
+the test and the component it exercises were last touched by Phase 1/2 commits (`f82e526`,
+`753ac74`), long before this phase started, and reproduced consistently across many repeated runs
+this session, including under `--workers=1` serial execution (ruling out simple resource
+contention) and with `--retries=2` (ruling out ordinary flakiness for 2 of the 3 — the third,
+`sorting is URL-driven`, did pass on retry in some runs, consistent with it being genuinely flaky
+rather than deterministically broken, unlike the brand-filter one). Not fixed here — out of this
+phase's scope, flagged to the supervisor (see Task 29's note for the first report).
+
+#### Coverage
+```
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|
+File               | % Stmts | % Branch | % Funcs | % Lines |
+-------------------|---------|----------|---------|---------|
+All files          |   73.21 |    82.94 |    81.4 |   73.21 |
+ ...eatures/orders |    90.54 |     80.3 |   94.87 |   90.54 |
+ ...tures/payments |    93.16 |    85.71 |   92.85 |   93.16 |
+ ...ures/inventory |    94.17 |    74.35 |     100 |   94.17 |
+-------------------|---------|----------|---------|---------|
+ Test Files  163 passed (163)
+      Tests  904 passed (904)
+```
+Every 12 §5 floor for this phase's scope is met: `orders`/`payments`/`inventory` all ≥90% lines
+(90.54/93.16/94.17), the project ≥70% lines (73.21%). `src/features/**` as a whole has no single
+printed aggregate row in the text reporter (it only breaks down per sub-package); computed directly
+from `coverage/coverage-final.json`'s statement map across every `src/features/**` file, it comes
+to 88.47% — comfortably over the ≥80% floor, by a wide enough margin that the small
+statement-vs-line methodology difference doesn't put it in doubt.
+
+**One real floor miss found and fixed, not assumed or waived**: before task-30's own work,
+`src/features/orders` was at 88.2% lines, just under the 90% floor — `src/features/orders/
+actions.ts`'s four exported `createAction`-wrapped functions (`getOrder`, `cancelMyOrder`,
+`listMyOrders`, `trackOrderPublic`) were never once invoked by any existing test; every order test
+exercises the service layer underneath instead, leaving the action wrappers themselves at 0%
+function coverage. Added `tests/integration/orders/actions-wrappers.test.ts` (6 tests) calling all
+four through their real exported signatures — schema parsing, auth, the BotID check included —
+raising `src/features/orders` to 90.54%. Committed as `10701c7`, ahead of this note.
+
+### Manual verification
+
+Done via Playwright against a real `pnpm build && pnpm start` (`APP_ENV=test PROVIDER_MODE=fake`)
+rather than an interactive `pnpm dev` session, since this environment has no way to drive a real
+browser by hand — the scripted checks exercised the exact same UI a person clicking through would,
+and were deleted afterwards (not kept as a permanent e2e spec; Task 30's own instruction frames
+these as exploratory manual checks, not a new automated deliverable).
+
+- **`/so/checkout` renders entirely in Somali, including every payment method name and the
+  "Wadarta lagaa qaadayo" total.** Confirmed: added to cart, filled contact ("Magaca oo buuxa",
+  "Lambarka taleefanka"), delivery ("Gaarsiin", "Magaalada", "Calaamadda ugu dhow") and payment
+  ("Lambarka aad ka bixinayso") steps using only their real Somali labels end to end, reached the
+  review step, and saw both "EVC Plus" (a brand name, correctly left untranslated in both locales)
+  and "Wadarta lagaa qaadayo" rendered. **Result: PASS.**
+- **Switching currency to KES on a KE cart changes the review step's "Total charged" and the card
+  charge currency.** Confirmed: with `hh_country=KE`/`hh_currency=KES` cookies set, added to cart,
+  completed contact/delivery, chose Visa/Mastercard, and the review step's `total-charged` testid
+  read a KES-formatted amount ("KSh…"), not USD. **Result: PASS.**
+- **The pay page countdown reaches zero and shows the failure state for a `…3333` payer phone
+  after `expiresAt`.** Confirmed in two parts: the countdown itself renders and counts down
+  immediately after placing the order (`"<n> seconds left"` visible). The push's own 120 s expiry,
+  and `reconcilePending`'s separate 5-minute minimum-age guard before it will act on a pending
+  payment (`src/features/payments/service.ts`, a deliberate anti-false-positive margin — confirmed
+  by reading the real code, not assumed), mean the *background* sweep that would normally flip
+  this to a visible failure needs over 5 real minutes to fire on its own, and this sandbox runs no
+  live Inngest scheduler to fire it automatically at all (`src/lib/inngest/client.ts`'s fake-mode
+  `inngest.send` only records events in memory — the same gap Task 29 already found and worked
+  around for notifications). Rather than wait out 5+ real minutes for a scheduler that cannot run
+  here, called the real `reconcilePending(now)` function directly with a simulated future `now`
+  (exactly what the cron would eventually pass it) and reloaded the pay page: the heading "The
+  payment did not go through" rendered. **Result: PASS** (backend expiry logic already proven at
+  the integration level by Task 10's `poll-reconcile.test.ts`; this additionally confirmed the
+  Task 26 `PayClient` UI correctly surfaces that terminal state once discovered).
+- **`/api/invoices/<orderId>` opens a readable PDF with both currencies for a KES order.**
+  Confirmed: placed a KES M-Pesa order (immediate success), followed the confirmation page's real
+  "Download invoice" link (via the browser's own cookies, not a bare unauthenticated request — an
+  anonymous request 404s by design, confirmed separately), got `200`, `content-type:
+  application/pdf`, body starting with the real PDF magic bytes `%PDF-`, 3398 bytes. **Result:
+  PASS** (dual-currency line rendering itself already proven by Task 28's own
+  `renderInvoicePdf`/invoice tests).
+- **`/__fake/checkout` is a 404 when the dev server runs with `PROVIDER_MODE=live`.** Could not be
+  checked as a literal running `PROVIDER_MODE=live` server visit: `src/lib/env.ts`'s own startup
+  validation refuses to boot at all in live mode without real `UPSTASH_REDIS_REST_URL`,
+  `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` credentials, none of which exist
+  in this sandbox (confirmed by actually trying — the server crashed with exactly that validation
+  error, not a guess). Verified the specific guard logic directly instead:
+  `tests/integration/fake/guard.test.ts` (Task 21, re-run fresh for this note, 4/4 passing)
+  directly proves `assertFakeMode()` — the exact function `/__fake/checkout`'s page calls — invokes
+  Next's `notFound()` when `PROVIDER_MODE !== 'fake'`, and does nothing when it is. **Result:
+  PASS, verified at the integration level** (not a literal browser visit; a full live-mode boot
+  needs real third-party credentials this environment has none of, and none were fabricated to
+  force one).
+
+### Schema changes made (additive only)
+
+- `Order.guestToken String?` + `@@index([guestToken])` (Task 5) — already present in the initial
+  migration when this phase started; `docs/specs/03-data-model.md` §4 updated with the note the
+  plan asked for.
+- `CheckoutSession.whatsappOptIn Boolean @default(true)` (Task 17) — same situation: already
+  present in the initial migration; only the spec note was added.
+- `Order.invoiceKey String?` (Task 28, pre-existing — confirmed already in the schema when that
+  task started, needed no migration of its own).
+- No new Prisma migration was created anywhere in this phase — every column the plan assumed would
+  need one already existed in the repo's initial migration by the time each task reached it.
+
+### Additions to earlier-phase modules
+
+- `CartTotalsDTO.usdCents`/`subtotalUsdCents`/`discountUsdCents` (Task 17) — added, were not
+  already present.
+- **Not** `getRequestContext()` in `src/lib/action.ts` — the plan's own template assumed this
+  would be added (Task 23), but the established, already-working convention across every RSC page
+  in the repo is `resolveRequestContext()` (no-arg, from `@/lib/action-context`) called directly;
+  no wrapper was ever added, by design, confirmed against 5+ existing pages before Task 23 even
+  started.
+- `MPESA_CALLBACK_URL`/`TELEBIRR_NOTIFY_URL` — not added as new env vars; both providers compute
+  their callback/notify URLs from the existing `appUrl()` helper instead (Tasks 12–13), consistent
+  with how every other provider adapter in this repo already builds its own return/webhook URLs.
+- `data-testid="cart-discount"` on `cart-summary.tsx`'s discount row (Task 29) — added, was
+  genuinely missing. `data-testid="cart-badge"` was **not** added: `cart-button.tsx` already had
+  `data-testid="cart-badge-count"` with an established consumer (`tests/e2e/cart.spec.ts`); the
+  journeys helper uses that instead of adding a duplicate testid.
+- `get(key): Promise<Buffer>` added to `ObjectStorage` (`src/lib/storage/ports.ts`) and both its
+  implementations (Task 28) — genuinely missing capability the invoice-caching feature needed;
+  not anticipated by the plan's own "additions" list at all.
+- `src/app/%5F%5Ffake/inngest-run/route.ts` (Task 29) — a new test-only trigger, the same role as
+  the existing `/__fake/order-admin`, draining fake-recorded Inngest events and running the real
+  `notify/dispatch` handler's `dispatch()` directly; not anticipated by the plan either, needed
+  once e2e journeys required a notification to actually have been "sent" through the fake channel.
+
+### Deviations from the specs
+
+See each task's own section above for the full detail; the short list, task by task:
+- Task 1: dropped `import 'server-only'` everywhere in this phase (not a dependency of the repo).
+- Task 8: `isFakeMode()` lives in `src/lib/env.ts`, not `src/lib/providers.ts`.
+- Task 14: RECONCILIATION I1 replaces Flutterwave with a real Stripe Checkout adapter — a full
+  rewrite, not an adaptation of the plan's literal (Flutterwave-shaped) code.
+- Task 15: `isFakeMode()` changed to read `process.env.PROVIDER_MODE` with a fallback to the frozen
+  `env.PROVIDER_MODE`, so a test's runtime override takes effect.
+- Tasks 5/17: `loadActiveCart` doesn't exist; every call site uses the real `loadCartAggregate`.
+- Task 17: `CheckoutSession.whatsappOptIn`'s migration was already applied; only the spec note
+  needed adding.
+- Task 19/20/23/24: `getRequestContext()` was never added; `resolveRequestContext()` used
+  directly everywhere, per the established convention.
+- Task 19/25: BotID (RECONCILIATION I6) is header-based with no client token or widget at all —
+  every plan reference to a BotID token, a `turnstile.ts`-style verify call, or a `<BotIdClient>`
+  widget was dropped; `@/lib/human.ts`'s real `verifyHuman(ctx)` reads a header and throws, nothing
+  else is involved anywhere in the checkout flow.
+- Tasks 23–26: the real `PhoneInput` (`@/components/forms/phone-input.tsx`) has nothing in common
+  with the plan's assumed `@/components/PhoneInput` API — every phone field in this phase
+  (`ContactStep`, `AddressForm`, `PaymentStep`) was rewritten for the real component.
+- Tasks 23/25/27: `<Price>` is an async Server Component and cannot be used in any `'use client'`
+  file in this phase; every client-side money display uses `formatMoney()` instead.
+- Task 25: `Button` has no `destructive` variant (confirmed from its own doc comment) — the
+  cancel-confirm button in `ConfirmationActions` uses `variant="ghost"` with a destructive
+  className instead.
+- Task 25: found and fixed a real accessibility bug in `src/components/ui/slider.tsx` (first-ever
+  consumer in the repo) — Radix forwards `aria-label` to the Root, but `role="slider"` is on the
+  Thumb, leaving the control with no accessible name; fixed the shared primitive itself.
+- Task 26: found and fixed a real bug in the plan's own literal `PayClient` polling logic — keying
+  the polling effect on `tick`'s identity (which changes on every re-render because `useRouter()`
+  isn't guaranteed referentially stable) silently restarted polling right after a terminal
+  failure; fixed by keying the effect on the payment id instead.
+- Task 27: the plan's always-empty ternary placeholder for the invoice total row's alignment
+  replaced with a plain empty `<span />`.
+- Task 28: `@react-pdf/renderer` was not a dependency at all — added it. `ObjectStorage` had no way
+  to read an object back — added `get()` to the port and both implementations.
+- Task 29: the plan's own `readFakeMessages`/`signInWithOtp` e2e helpers don't match the real
+  `/__fake/messages` response shape or the real sign-in UI at all — used the real response shape
+  and the existing, already-working `signInByOtp` helper instead of either. Found and fixed a real
+  production bug in `DeliveryStep.tsx` (a Task 24 regression: the address form's `fullName`
+  pre-fill had been dropped to work around a unit-test quirk, which broke real guest checkout for
+  anyone who left the field blank) — restored the pre-fill, fixed the unit test properly instead.
+  Found a real timing bug (a fresh browser's first request needs its middleware-issued cart-token
+  cookie to settle before an immediate mutation) and a real test-design bug (two journeys sharing
+  one phone number broke a first-order-only coupon check) — both fixed in the test helpers/specs,
+  not in any production code.
+- Task 30: one real coverage-floor miss (`src/features/orders`'s action wrappers, 0% function
+  coverage) found and fixed with a real test, not a lowered threshold.
+
+### Deferred to Phase 4 — **mostly no longer true; the sibling already built it**
+
+The plan's own template (written before this phase started) assumed these would stay stubs:
+- ~~Real notification sending: `requestNotification()` still only inserts `NotificationLog
+  (QUEUED)`.~~ Still true that `requestNotification()` itself only queues — but the Phase 4
+  sibling has since built the real dispatch side on top of it: `notify/dispatch` (an Inngest
+  function), real Twilio WhatsApp/SMS and Resend email channel adapters, and delivery-status
+  webhooks (`/api/webhooks/{twilio,resend}`). Task 29's journey 1 confirms a queued
+  `ORDER_CONFIRMED`/`PAYMENT_RECEIVED` notification really does reach the fake channel once
+  dispatched.
+- ~~Cron registration for `expireReservations()` + `cancelStalePendingOrders()` and for
+  `reconcilePending()`.~~ Also built by the sibling: dedicated Inngest cron functions exist for
+  reservation expiry, stale-pending-order cancellation, and payment reconciliation (confirmed by
+  their 100%-covered rows in this task's own coverage run, e.g. `...servations.ts`,
+  `...-reconcile.ts`). What's still genuinely missing, and is a real, separate limitation
+  confirmed while writing this note: **this sandboxed environment has no live Inngest Dev Server
+  of its own to actually run any of these functions on their real schedule** — fine for
+  integration tests (which call the function bodies directly) and for the real deployed app (which
+  would run a real scheduler), but it meant e2e verification in this environment specifically
+  needed two small test-only triggers to stand in for that scheduler: `/__fake/inngest-run` (Task
+  29, for the notification path) and a direct `reconcilePending(now)` call (this task's manual
+  verification, for the payment-expiry path). Neither changes or bypasses the real logic; both
+  just invoke it directly instead of waiting for a scheduler this sandbox cannot run.
+- ~~`emitDomainEvent()` still only logs.~~ Also no longer true: it calls `inngest.send()` for
+  real now (fake-mode-safe via the same in-memory recording described above).
+
+### Pre-existing, unrelated issues flagged during this phase (not fixed, out of scope)
+
+- `tests/e2e/catalog.spec.ts`'s brand-filter (deterministic) and sort-by-URL (flaky) assertions —
+  Phase 1/2 code, confirmed via `git blame`, reported to the supervisor in Task 29's note and
+  reconfirmed in this task's own gate run.
+- Two cross-phase client/server bundle-boundary breaks (`node:crypto` via `country-switcher.tsx`,
+  `next/headers` via `track-form.tsx`), both found and flagged during Tasks 24–25, both fixed by
+  the Phase 4 sibling before Task 27 — no longer an issue as of this note, kept here only for the
+  phase's own record.
