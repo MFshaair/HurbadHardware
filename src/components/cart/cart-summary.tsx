@@ -6,13 +6,25 @@ import { Separator } from '@/components/ui/separator';
 import { formatMoney, type Money } from '@/lib/money';
 import type { CartTotalsDTO } from '@/features/cart';
 
-function Row({ label, value, muted = false }: { label: string; value: string; muted?: boolean }) {
+function Row({
+  label,
+  value,
+  muted = false,
+  testId,
+}: {
+  label: string;
+  value: string;
+  muted?: boolean;
+  testId?: string;
+}) {
   return (
     <div
       className={`flex justify-between text-sm ${muted ? 'text-ink-2 dark:text-on-dark-2' : 'text-ink dark:text-on-dark'}`}
     >
       <dt>{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
+      <dd className="tabular-nums" data-testid={testId}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -39,7 +51,9 @@ export function CartSummary({
       </h2>
       <dl className="mt-3 space-y-2">
         <Row label={t('itemCount', { count: itemCount })} value={money(totals.subtotal)} />
-        {totals.discount.amount > 0 && <Row label={t('discount')} value={`− ${money(totals.discount)}`} />}
+        {totals.discount.amount > 0 && (
+          <Row label={t('discount')} value={`− ${money(totals.discount)}`} testId="cart-discount" />
+        )}
         {totals.loyaltyDiscount.amount > 0 && (
           <Row label={t('loyaltyDiscount')} value={`− ${money(totals.loyaltyDiscount)}`} />
         )}

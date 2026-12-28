@@ -137,6 +137,9 @@ describe('DeliveryStep', () => {
     saveCheckoutDelivery.mockResolvedValue({ ok: true, data: state });
     wrap(<DeliveryStep state={state} onSaved={vi.fn()} />);
     await userEvent.click(screen.getByRole('radio', { name: 'Use a new address' }));
+    // The field is pre-filled from the contact step's name (real production behaviour, so the
+    // customer doesn't have to retype it) — clear it first since userEvent.type() appends.
+    await userEvent.clear(screen.getByLabelText('Full name'));
     await userEvent.type(screen.getByLabelText('Full name'), 'Hodan Cabdi');
     await userEvent.selectOptions(screen.getByLabelText('City'), 'Mogadishu');
     await userEvent.type(screen.getByLabelText('Nearest landmark'), 'Near Bakaara');
