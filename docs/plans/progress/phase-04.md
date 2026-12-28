@@ -408,10 +408,29 @@ before formatting it as cents — a 1299-point balance would render as $12.00, n
 1 point already equals 1 cent, the balance needs no conversion at all; confirmed against the
 plan's own test fixture, which asserts $12.99 and only passes with the direct mapping.
 
+## Task 23 — Delete-account confirmation flow in settings (HRN-127) — DONE
+
+`src/components/account/delete-account-dialog.tsx`, modified
+`src/app/[locale]/(account)/account/settings/page.tsx`. Committed `dc240ed`, pushed — no sibling
+overlap this round.
+
+- No `next-auth/react` `SessionProvider` exists anywhere in this codebase; the established
+  convention (`AccountMenu`) is a server-side `signOutAction` wrapper around Auth.js v5's own
+  `signOut({redirectTo})` — used directly here (imported from `@/features/auth/actions`, not the
+  narrower `@/features/auth/client` barrel, since it's a `'use server'` export) instead of the
+  plan's `signOut` from `next-auth/react`.
+- `DeleteAccountDialog` takes a pre-computed `scrubAt` (ISO string or null), not
+  `deletionRequestedAt` plus a client-side day-count add: the settings page (a Server Component)
+  computes it from `DELETION_GRACE_DAYS`, so the client component never needs to import anything
+  from `users/service.ts` — which pulls in `node:crypto` and would otherwise re-trigger the exact
+  barrel-import build break fixed in Task 18 (the supervisor and the sibling both independently
+  flagged that same already-fixed issue again while this task was in progress — confirmed still
+  green, replied to both).
+
 ## Remaining tasks
 
-Tasks 23–29 of `docs/plans/phase-04-notifications-account.md` (delete-account flow in settings,
-reviews backend+UI, Q&A feature+UI, e2e journeys 6–8, final phase gate). Continuing in order.
+Tasks 24–29 of `docs/plans/phase-04-notifications-account.md` (reviews backend+UI, Q&A
+feature+UI, e2e journeys 6–8, final phase gate). Continuing in order.
 
 Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
 from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
