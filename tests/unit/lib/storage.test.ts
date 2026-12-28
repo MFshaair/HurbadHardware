@@ -31,6 +31,15 @@ describe('FakeStorage', () => {
     await expect(storage.get('k.txt')).resolves.toEqual(Buffer.from('hello'));
     await expect(storage.get('missing.txt')).rejects.toThrow('object not found: missing.txt');
   });
+
+  it('presignDownload builds a test-only download URL, with an optional filename', async () => {
+    expect(await storage.presignDownload('invoices/HH-1.pdf', 300)).toBe(
+      '/__fake/download/invoices/HH-1.pdf?exp=300',
+    );
+    expect(await storage.presignDownload('invoices/HH-1.pdf', 300, 'receipt.pdf')).toBe(
+      '/__fake/download/invoices/HH-1.pdf?exp=300&filename=receipt.pdf',
+    );
+  });
 });
 
 describe('getStorage', () => {

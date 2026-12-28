@@ -25,6 +25,7 @@ export function getStorage(): ObjectStorage {
 /** Convenience binding so callers can `import { storage }`. */
 export const storage: ObjectStorage = {
   presignUpload: (k, c, m) => getStorage().presignUpload(k, c, m),
+  presignDownload: (k, e, f) => getStorage().presignDownload(k, e, f),
   publicUrl: (k) => getStorage().publicUrl(k),
   put: (k, b, c) => getStorage().put(k, b, c),
   get: (k) => getStorage().get(k),

@@ -4,6 +4,7 @@ export interface ObjectStorage {
     contentType: string,
     maxBytes: number,
   ): Promise<{ url: string; fields?: Record<string, string> }>;
+  presignDownload(key: string, expiresSeconds: number, downloadFilename?: string): Promise<string>;
   publicUrl(key: string): string;
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<Buffer>;

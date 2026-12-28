@@ -21,3 +21,22 @@ export const signUploadSchema = z
     path: ['productId'],
     message: 'productId is required for review uploads',
   });
+
+export const completeUploadSchema = z.object({
+  productId: z.cuid2(),
+  key: z.string().trim().min(1).max(200),
+  alt: z.string().trim().max(200).optional(),
+  variantId: z.cuid2().nullable().optional(),
+  position: z.number().int().min(0).max(50).default(0),
+});
+export type CompleteUploadInput = z.infer<typeof completeUploadSchema>;
+
+export const reorderMediaSchema = z.object({
+  productId: z.cuid2(),
+  order: z
+    .array(z.object({ id: z.cuid2(), position: z.number().int().min(0).max(50) }))
+    .min(1)
+    .max(50),
+});
+
+export const deleteMediaSchema = z.object({ mediaId: z.cuid2() });

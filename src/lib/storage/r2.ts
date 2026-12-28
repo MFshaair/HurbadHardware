@@ -27,6 +27,14 @@ export class R2Storage implements ObjectStorage {
     return { url: data.signedUrl };
   }
 
+  async presignDownload(key: string, expiresSeconds: number, downloadFilename?: string): Promise<string> {
+    const { data, error } = await this.client.storage
+      .from(this.bucket)
+      .createSignedUrl(key, expiresSeconds, downloadFilename ? { download: downloadFilename } : undefined);
+    if (error) throw new Error(`failed to presign download for ${key}: ${error.message}`);
+    return data.signedUrl;
+  }
+
   publicUrl(key: string): string {
     return `https://${this.mediaHost}/storage/v1/object/public/${this.bucket}/${key}`;
   }
