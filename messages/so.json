@@ -814,5 +814,15 @@
     "thanks": "Mahadsanid! Faalladaadu way soo muuqan doontaa marka kooxdayadu ansixiso.",
     "notEligible": "Kaliya macaamiisha dalab la gaarsiiyay ee alaabtan ayaa faallo qori kara.",
     "signInToReview": "<link>Gal</link> si aad faallo u qorto."
+  },
+  "questions": {
+    "tab": "Su'aalo",
+    "askLabel": "Su'aal ka weydii alaabtan",
+    "ask": "Dir su'aasha",
+    "sending": "Waa la dirayaa…",
+    "thanks": "Mahadsanid! Kooxdayadu wax bay ka jawaabi doonaan, su'aashaaduna halkan ayay ka soo muuqan doontaa.",
+    "none": "Wali su'aalo laga jawaabay ma jiraan.",
+    "answeredBy": "Hurbad Hardware",
+    "signInToAsk": "<link>Gal</link> si aad su'aal u weydiiso."
   }
 }

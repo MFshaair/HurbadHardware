@@ -803,5 +803,15 @@
     "thanks": "Thank you! Your review will appear once our team approves it.",
     "notEligible": "Only customers with a delivered order for this product can write a review.",
     "signInToReview": "<link>Sign in</link> to write a review."
+  },
+  "questions": {
+    "tab": "Q&A",
+    "askLabel": "Ask about this product",
+    "ask": "Post question",
+    "sending": "Sending…",
+    "thanks": "Thank you! Our team will answer shortly and your question will appear here.",
+    "none": "No questions answered yet.",
+    "answeredBy": "Hurbad Hardware",
+    "signInToAsk": "<link>Sign in</link> to ask a question."
   }
 }

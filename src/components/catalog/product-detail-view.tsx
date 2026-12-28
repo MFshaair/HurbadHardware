@@ -23,6 +23,7 @@ export function ProductDetailView({
   deliverySlot,
   ratingSlot,
   reviewsSlot,
+  questionsSlot,
   availabilitySlot,
   inWishlist,
 }: {
@@ -35,6 +36,7 @@ export function ProductDetailView({
   deliverySlot: ReactNode;
   ratingSlot: ReactNode;
   reviewsSlot: ReactNode;
+  questionsSlot: ReactNode;
   /** Map of variantId → server-rendered AvailabilityBadge, so the badge stays localised. */
   availabilitySlot: Record<string, ReactNode>;
   /** A7: whether the signed-in viewer already has this product wishlisted. */
@@ -173,11 +175,7 @@ export function ProductDetailView({
         <TabsContent value="reviews" id="reviews">
           {reviewsSlot}
         </TabsContent>
-        <TabsContent value="questions">
-          <p className="py-8 text-center text-sm text-ink-2 dark:text-on-dark-2">
-            {t('questionsComingSoon')}
-          </p>
-        </TabsContent>
+        <TabsContent value="questions">{questionsSlot}</TabsContent>
       </Tabs>
     </div>
   );
