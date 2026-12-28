@@ -1007,6 +1007,102 @@ Deviations:
 
 ## Remaining tasks
 
-Tasks 29–30 (e2e journeys, phase gate) remain — the last two tasks of Phase 3. `pnpm build` stays
-healthy. Continuing per the supervisor's standing instruction to take the recommended option at
-routine decision points and keep going. Next: Task 29 (E2E journeys 1–4).
+## Task 29 — E2E journeys 1–4 (HRN-102) — DONE
+
+`tests/e2e/helpers/{checkout,fake}.ts`, `tests/e2e/journeys/01-guest-evc.spec.ts`,
+`02-registered-mpesa-card.spec.ts`, `03-cod-pickup.spec.ts`, `04-coupon-loyalty.spec.ts`,
+`src/app/%5F%5Ffake/inngest-run/route.ts` (new), `src/components/cart/cart-summary.tsx` (modified
+— the one genuinely-missing `data-testid` from the plan's own Step 3), `src/components/checkout/
+DeliveryStep.tsx` + `tests/unit/components/checkout/delivery-step.test.tsx` (modified — a real
+fullName pre-fill bug this journey's own failure caught, see below). All 4 journeys green on both
+the `desktop` and `mobile` Playwright projects (8/8), confirmed repeatedly, most reliably with
+`--workers=1`. Full non-e2e gate green: 101 files/504 unit tests, 56 files/368 integration tests,
+typecheck/lint clean, i18n:check 669 keys (unchanged by this task — all +83 since Task 28 are the
+sibling's new account-settings pages). `pnpm build` stays clean (30 routes). Committed `8d99d15`,
+merged one Phase 4 sibling push (new `/account/{addresses,loyalty,notifications,settings}` pages —
+no overlap), pushed as `1336edc`.
+
+Needed its own database seed, not mentioned anywhere in the plan's own gate commands: `pnpm
+test:int`'s setup always runs `prisma migrate reset --skip-seed` at the start of its run, wiping
+every product/category/warehouse row, and `pnpm test:e2e` needs that data to exist. Seeded with
+`pnpm exec tsx --env-file=.env.local prisma/seed/index.ts` (plain `pnpm db:seed`/`tsx` doesn't load
+`.env.local` on its own — confirmed by the real "Invalid environment" crash until the env file was
+passed explicitly). **This matters for Task 30's phase-gate commands**: running `pnpm test:int`
+immediately before `pnpm test:e2e`, exactly as the plan's Step 1 lists them, leaves the database
+freshly reset and empty — a seed step belongs between them, or `pnpm test:e2e` fails on missing
+catalog data regardless of anything in this task's own code.
+
+Deviations, all found and fixed via the journeys' own real failures, not assumed:
+- **`cart-badge` was never actually missing** — the plan's Step 3 says to add
+  `data-testid="cart-badge"` to `cart-badge.tsx` if Phase 1/2 didn't. There is no such file; the
+  badge lives in `src/components/layout/cart-button.tsx`, already carries
+  `data-testid="cart-badge-count"`, and already has an established consumer
+  (`tests/e2e/cart.spec.ts`, confirmed pre-existing) that uses `.first()` because it renders twice
+  (desktop and mobile header rows). Used the real, already-working testid instead of adding a
+  duplicate one. `cart-discount` genuinely was missing from `cart-summary.tsx`'s discount `Row` —
+  added it there, the only testid this task actually needed to add.
+- **The plan's own `readFakeMessages`/`signInWithOtp` helpers don't match the real app at all.**
+  `/__fake/messages` returns `OutboundMessage & {sentAt, providerMessageId}` (confirmed from
+  `src/app/%5F%5Ffake/messages/route.ts` and `tests/fakes/fake-channel.ts`) — `templateKey`
+  exists, but there is no rendered `body` field to regex a code out of, as the plan's own
+  `signInWithOtp` assumed. The real sign-in page also doesn't match the plan's selectors at all
+  (a split 6-digit code input, different button copy). Rather than writing a second, broken OTP
+  helper, used the existing `tests/e2e/helpers/auth.ts`'s `signInByOtp` (a working Phase-0 helper,
+  confirmed already used by `cart.spec.ts`), and typed `readFakeMessages`'s return value to the
+  real shape instead of the plan's imagined one.
+- **Real infra gap, fixed with a minimal test-only addition in this phase's own `__fake`
+  namespace, not worked around.** `PROVIDER_MODE=fake`'s `inngest.send` (Phase 4's
+  `src/lib/inngest/client.ts`) only records events in an in-memory array — nothing in an e2e run
+  drains them and calls the handler a real Inngest Dev Server would invoke, since there's no room
+  to run one in this environment. Journey 1's own notification-content assertion
+  (`ORDER_CONFIRMED`/`PAYMENT_RECEIVED` template keys) needs that handler to actually run. Added
+  `src/app/%5F%5Ffake/inngest-run/route.ts` — the exact same role as the existing
+  `/__fake/order-admin` (a test-only stand-in for real infra the e2e environment can't run), which
+  drains the recorded events and calls `notify/dispatch`'s own `dispatch()` function directly for
+  any `notification/requested` ones, so the real dispatch logic (not a reimplementation of it)
+  still runs. Journey 1 calls it once before reading `/__fake/messages`.
+- **Real production bug, caught by the journey's own validation-error failure, confirmed by a
+  reload of the actual plan's intent, not just patched around.** Task 24 had stopped pre-filling
+  `AddressForm`'s `fullName` from the contact step's already-collected name, specifically to fix a
+  unit test where `userEvent.type()` appends to a pre-filled value instead of replacing it. In a
+  real browser this means any guest who leaves the field blank (exactly what the plan's own
+  journey 1 does) gets a hard validation error and the delivery step never submits — a real UX
+  regression the earlier unit-test fix traded away. Restored the pre-fill in `DeliveryStep.tsx`
+  (the correct production behaviour — most customers ship to themselves) and fixed the unit test
+  properly instead, with `userEvent.clear()` before typing over the now-prefilled value, rather
+  than leaving the pre-fill out a second time.
+- **Real test-suite design bug: journeys 1 and 4 shared a phone number.** Journey 1's guest order
+  (always placed, under `+252612345678`) permanently fails WELCOME10's `firstOrderOnly` check
+  (`src/features/coupons/rules.ts`) once journey 4 signs in with that same phone — confirmed by
+  direct DB inspection (`User`/`Order` rows), not assumed. Gave journey 4 its own phone instead.
+  Separately, journeys 2 and 4 each run on both the `desktop` and `mobile` projects; the same
+  journey running twice with the same phone within about a minute trips the real 60-second
+  per-phone OTP resend cooldown (`src/features/auth/otp.ts`) — varied the phone's last digit by
+  `testInfo.project.name` in both specs to avoid it.
+- **Real timing bug, found via direct cookie and database inspection, not assumed.** A fresh
+  browser context's very first request needs its own middleware-issued `hh_cart` cookie to fully
+  settle before an immediate add-to-cart click, or the mutation can commit under a cart token the
+  browser hasn't actually settled on yet for the next navigation — confirmed by querying the test
+  database directly and finding the `CartItem` row present under a token the cart page's own
+  request never received. `addFirstProductToCart` now calls `page.waitForLoadState('networkidle')`
+  right after the initial product-page load.
+- Journey 3 (Uganda, pickup, COD) needed the Tab A9+ product, not the plan's default Galaxy S25:
+  the seed data only stocks the Galaxy S25 at the SO/KE warehouses, with zero units reachable from
+  UG, which makes `getCheckoutState` treat the cart as empty for checkout purposes once chosen.
+  Also needed the seeded `PaymentMethodConfig.displayNameEn` exact casing, "Cash on Delivery" (not
+  the plan's lowercase "Cash on delivery"), confirmed from `prisma/seed/fixtures/
+  payment-methods.json` — the message key `payment.methods.COD` the plan likely had in mind is a
+  separate, unrelated string, not what `PaymentMethodPicker` actually renders.
+- **Pre-existing, unrelated flake noticed while verifying, not caused by anything here.**
+  `tests/e2e/catalog.spec.ts`'s brand-filter and sort-by-URL assertions intermittently fail to see
+  the URL update after the triggering interaction. Confirmed via `git log`/`git blame` that the
+  test and the component it exercises were both last touched by Phase 1/2 commits
+  (`f82e526`/`753ac74`), long before this session, and reproduced the failure even under
+  `--workers=1` serial execution, ruling out simple resource contention as the sole cause. Not
+  fixed here — out of this phase's scope (a Phase 1/2 catalog feature), flagged to the supervisor.
+
+## Remaining tasks
+
+Task 30 (phase gate and completion note) remains — the last task of Phase 3. Continuing per the
+supervisor's standing instruction to take the recommended option at routine decision points and
+keep going.
