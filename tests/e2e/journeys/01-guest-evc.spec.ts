@@ -5,6 +5,9 @@ import { readFakeMessages, runFakeInngest } from '../helpers/fake';
 
 test('journey 1 — guest buys with EVC Plus and lands on the confirmation', async ({ page, request }) => {
   await page.goto('/en/c/smartphones');
+  // A fresh browser context's first request needs its middleware-issued cart-token cookie to
+  // settle before any mutation (see addFirstProductToCart's own comment in helpers/checkout.ts).
+  await page.waitForLoadState('networkidle');
   await page
     .getByRole('link', { name: /galaxy s25/i })
     .first()

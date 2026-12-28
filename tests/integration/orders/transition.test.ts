@@ -11,6 +11,7 @@ import {
   warehouseByCode,
 } from '../../fixtures/factories';
 import { ORDER_TRANSITIONS, cancelStalePendingOrders, transition } from '@/features/orders';
+import { fakeInngestEvents } from '@tests/fakes/fake-inngest';
 
 const SYSTEM = { kind: 'system' } as const;
 
@@ -126,6 +127,11 @@ describe('transition — CONFIRMED side effects', () => {
       ['ORDER_CONFIRMED', `ORDER_CONFIRMED:${order.id}`],
       ['PAYMENT_RECEIVED', `PAYMENT_RECEIVED:${order.id}`],
     ]);
+
+    // orderId must be on the event payload so notify/dispatch can attach the invoice PDF
+    // (notifications/service.ts's invoiceAttachment only fires when input.orderId is set).
+    const confirmedEvent = fakeInngestEvents().find((e) => e.id === `ORDER_CONFIRMED:${order.id}`);
+    expect((confirmedEvent?.data as { orderId?: string } | undefined)?.orderId).toBe(order.id);
   });
 
   it('COD confirmation leaves paidAt null and queues only ORDER_CONFIRMED', async () => {
