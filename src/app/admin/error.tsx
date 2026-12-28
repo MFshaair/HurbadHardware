@@ -15,9 +15,9 @@ export default function AdminError({
     captureException(error);
   }, [error]);
   return (
-    <div className="border-line bg-surface rounded-lg border p-6">
+    <div className="rounded-lg border border-hairline bg-card p-6 dark:border-hairline-dark">
       <h2 className="font-display text-xl">Something went wrong</h2>
-      <p className="text-ink-2">Reference: {error.digest ?? 'n/a'}</p>
+      <p className="text-ink-2 dark:text-on-dark-2">Reference: {error.digest ?? 'n/a'}</p>
       <Button className="mt-4" onClick={reset}>
         Try again
       </Button>
