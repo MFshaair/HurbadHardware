@@ -427,10 +427,37 @@ overlap this round.
   flagged that same already-fixed issue again while this task was in progress — confirmed still
   green, replied to both).
 
+## Task 24 — `review` upload purpose on `/api/uploads/sign` (HRN-128) — DONE
+
+`src/app/api/uploads/sign/route.ts`, `src/features/media/schemas.ts`. Committed `428c7e9`, merged
+with the sibling's e2e-journey commits and their own progress-note update — no overlap. Pushed.
+
+There was no existing stub at all (not even from Phase 0/1) — built both files from scratch.
+Reused `UPLOAD_CONTENT_TYPES`/`UPLOAD_MAX_BYTES` (`@/lib/storage/ports.ts`) and `ROLE_RANK`
+(`@/lib/action.ts`) instead of redefining them; used the `rateLimit()` wrapper instead of
+`limiters[name].limit()` directly, since `limiters` is `null` in fake/test mode and would have
+thrown; `z.cuid2()` instead of the deprecated `z.string().cuid()`.
+
+## Task 25 — Reviews backend: eligibility, submission, rating recompute, helpful votes, listing (HRN-129) — DONE
+
+`src/features/reviews/{dto,schemas,service,queries,actions,index}.ts`. Committed `f553a4d`,
+pushed — no sibling overlap this round. Phase 5's moderation flow calls
+`recomputeRating(productId, tx)` inside its own transaction; exported for that purpose.
+
+- No BotID token field anywhere — `verifyHuman(ctx)` from `@/lib/human` is the invisible,
+  server-side check, not the plan's `@/lib/turnstile` token-based one (which still exists with
+  its own passing unit test but is superseded dead code nothing else imports).
+- `z.string().cuid()` → `z.cuid2()` throughout.
+- `listReviewsQuery`'s `votes` include always filters by `viewerId ?? '__no_viewer__'` (a sentinel
+  that can never match a real id) instead of a ternary-shaped `include`, which would make
+  Prisma's return type a union needing an `as never` cast as the plan's own code does.
+- `ORDER_BY` is typed `Record<ReviewSort, ...>`, not `Record<string, ...>`, so indexing it never
+  needs a `?? ORDER_BY.recent!` fallback (non-null assertions are forbidden outside `tests/`).
+
 ## Remaining tasks
 
-Tasks 24–29 of `docs/plans/phase-04-notifications-account.md` (reviews backend+UI, Q&A
-feature+UI, e2e journeys 6–8, final phase gate). Continuing in order.
+Tasks 26–29 of `docs/plans/phase-04-notifications-account.md` (reviews UI, Q&A feature+UI, e2e
+journeys 6–8, final phase gate). Continuing in order.
 
 Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
 from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
