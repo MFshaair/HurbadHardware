@@ -537,6 +537,80 @@ async function seedUsers(): Promise<void> {
   }
 }
 
+// A DELIVERED order for the demo customer (+252612345678), with items, a shipment and status
+// history, so the e2e journeys for public tracking, account orders and review submission (28)
+// have something real to read. Upserted by a fixed orderNumber to stay idempotent.
+async function seedDemoOrder(): Promise<void> {
+  const DEMO_ORDER_NUMBER = 'HH-260101-DEMOS';
+  if (await db.order.findUnique({ where: { orderNumber: DEMO_ORDER_NUMBER } })) return;
+
+  const customer = await db.user.findUniqueOrThrow({ where: { phone: '+252612345678' } });
+  const warehouse = await db.warehouse.findUniqueOrThrow({ where: { code: 'MGQ' } });
+  const variant = await db.productVariant.findFirstOrThrow({
+    where: { product: { slug: 'samsung-galaxy-s25-256gb' }, isDefault: true },
+    include: { product: true },
+  });
+  const deliveredAt = daysAgo(2);
+
+  await db.order.create({
+    data: {
+      orderNumber: DEMO_ORDER_NUMBER,
+      userId: customer.id,
+      status: 'DELIVERED',
+      country: 'SO',
+      currency: 'USD',
+      exchangeRate: '1',
+      subtotalUsdCents: variant.priceUsdCents,
+      totalUsdCents: variant.priceUsdCents,
+      totalMinor: variant.priceUsdCents,
+      contactName: customer.name ?? 'Amina Yusuf',
+      contactPhone: customer.phone ?? '+252612345678',
+      whatsappOptIn: true,
+      fulfilmentType: 'PICKUP',
+      pickupWarehouseId: warehouse.id,
+      warehouseId: warehouse.id,
+      paidAt: daysAgo(5),
+      deliveredAt,
+      items: {
+        create: {
+          variantId: variant.id,
+          productId: variant.productId,
+          productName: variant.product.name,
+          variantLabel: 'Midnight / 256 GB',
+          sku: variant.sku,
+          quantity: 1,
+          unitPriceUsdCents: variant.priceUsdCents,
+          lineTotalUsdCents: variant.priceUsdCents,
+          warrantyMonths: variant.product.warrantyMonths,
+        },
+      },
+      statusHistory: {
+        create: [
+          { from: null, to: 'PENDING_PAYMENT', createdAt: daysAgo(6) },
+          { from: 'PENDING_PAYMENT', to: 'CONFIRMED', createdAt: daysAgo(5) },
+          { from: 'CONFIRMED', to: 'PROCESSING', createdAt: daysAgo(4) },
+          { from: 'PROCESSING', to: 'SHIPPED', createdAt: daysAgo(3) },
+          { from: 'SHIPPED', to: 'DELIVERED', createdAt: deliveredAt },
+        ],
+      },
+      shipments: {
+        create: {
+          carrierName: 'Hurbad Logistics',
+          trackingNumber: 'HRB-DEMO-0001',
+          shippedAt: daysAgo(3),
+          deliveredAt,
+          events: {
+            create: [
+              { status: 'PICKED_UP', occurredAt: daysAgo(3) },
+              { status: 'DELIVERED', occurredAt: deliveredAt },
+            ],
+          },
+        },
+      },
+    },
+  });
+}
+
 async function seedCoupons(): Promise<void> {
   const data = {
     type: 'PERCENT' as const,
@@ -556,6 +630,7 @@ export async function seedDemo(): Promise<void> {
   await seedProducts();
   await seedUsers();
   await seedCoupons();
+  await seedDemoOrder();
 }
 
 export async function main(): Promise<void> {
