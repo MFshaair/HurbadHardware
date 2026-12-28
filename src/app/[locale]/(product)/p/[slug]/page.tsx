@@ -17,6 +17,8 @@ import { Markdown } from '@/components/ui/markdown';
 import { resolveRequestContext } from '@/lib/action-context';
 import { isInWishlist } from '@/features/wishlist';
 import { getStoreSettings } from '@/features/store';
+import { isEligibleToReview, listReviewsQuery } from '@/features/reviews';
+import { ReviewsTab } from '@/components/reviews/reviews-tab';
 import { absoluteUrl, breadcrumbJsonLd, buildAlternates, jsonLdScript } from '@/lib/seo';
 import { CURRENCY_META } from '@/lib/money';
 import type { Locale } from '@/lib/money';
@@ -80,10 +82,14 @@ async function ProductContent({
 }) {
   const t = await getTranslations('catalog');
   const settings = await getStoreSettings(locale);
-  const [related, fbt, inWishlist] = await Promise.all([
+  const [related, fbt, inWishlist, reviews, eligibility] = await Promise.all([
     getRelatedProducts(product.id, locale, currency, 8, country),
     getFrequentlyBoughtTogether(product.id, locale, currency, 3, country),
     userId === null ? Promise.resolve(false) : isInWishlist(userId, product.id),
+    listReviewsQuery({ productId: product.id, page: 1, sort: 'recent', viewerId: userId }),
+    userId === null
+      ? Promise.resolve({ eligible: false, orderItemId: null })
+      : isEligibleToReview(userId, product.id),
   ]);
 
   const defaultVariant =
@@ -182,6 +188,15 @@ async function ProductContent({
           ) : (
             <Markdown className="py-6">{product.descriptionHtml}</Markdown>
           )
+        }
+        reviewsSlot={
+          <ReviewsTab
+            productId={product.id}
+            initialItems={reviews.items}
+            initialSummary={reviews.summary}
+            canReview={eligibility.eligible}
+            isSignedIn={userId !== null}
+          />
         }
       />
 
