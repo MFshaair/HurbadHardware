@@ -108,3 +108,29 @@ tokens needed the same real-token swap as Tasks 1–2 (`bg-cream`/`bg-card`/`bor
 
 Verification: `pnpm typecheck && pnpm lint` clean (6 more auto-fixable `no-confusing-void-expression`
 nits); `pnpm test:unit` 106 files/514 tests; `pnpm test:int` 62 files/402 tests, all green.
+
+## Task 4 — Table params and reusable AdminDataTable (HRN-138) — DONE
+
+Commit: `09edb29`
+
+**Real dependency gap, and a real version mismatch caught before it became a problem**:
+`@tanstack/react-table` was not a dependency at all. `pnpm add` without a version pin resolves the
+latest major (v9), which renamed the exact APIs the plan's code (and every later admin-table task
+built on this component) uses — `getCoreRowModel()` became `createCoreRowModel()` as part of a
+broader v9 "feature plugin" rework; confirmed by actually running the test suite against v9 first
+(`TypeError: (0 , getCoreRowModel) is not a function`) rather than assuming the plan's import was
+simply wrong. Re-installed pinned to `^8` (resolved `8.21.3`), which matches the plan's own
+documented tech-stack line ("`@tanstack/react-table` 8") and needed no code changes from the plan's
+draft once pinned.
+
+One real type error from this repo's `noUncheckedIndexedAccess: true`: `buildTableHref`'s local
+`filters` object couldn't be typed `Record<string, string | null>` because spreading
+`params.filters` (`Partial<Record<F, string>>`) makes every value provably `string | undefined`
+under strict indexed access, not just `string`; typed it as `Record<string, string | null |
+undefined>` instead of fighting the inference, since every caller already only checks truthiness.
+
+Same real-token swap as Tasks 1–3 for the rest of the plan's non-existent classes (`bg-surface-2`
+→ `bg-soft`/`dark:bg-night-3`, `border-line` → `border-hairline`, etc.).
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 108 files/521 tests; `pnpm
+test:int` 62 files/402 tests; `pnpm build` clean, all green.
