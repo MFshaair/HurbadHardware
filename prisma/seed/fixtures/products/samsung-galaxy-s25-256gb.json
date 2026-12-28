@@ -90,7 +90,7 @@
       "compareAtUsdCents": null,
       "isDefault": false,
       "position": 2,
-      "stock": { "MGQ": 4, "NBO": 0 }
+      "stock": { "MGQ": 0, "NBO": 0 }
     }
   ]
 }

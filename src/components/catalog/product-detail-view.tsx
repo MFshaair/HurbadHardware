@@ -74,7 +74,10 @@ export function ProductDetailView({
 
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-baseline gap-3">
-              <span className="font-display text-3xl font-semibold text-foreground">
+              <span
+                data-testid="product-price"
+                className="font-display text-3xl font-semibold text-foreground"
+              >
                 {formatMoney(variant.price.price)}
               </span>
               {variant.price.compareAt === null ? null : (

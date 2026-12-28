@@ -487,11 +487,100 @@ Task 26's `reviewsSlot`). Committed `2bf6d3e`, pushed — no sibling overlap thi
 - `AskQuestionForm` imports `askQuestion` from `@/features/questions/actions` directly, not the
   barrel — same barrel-import trap fixed repeatedly this phase.
 
+## Task 28 — E2E journeys: back-in-stock, locale/currency, public tracking, account orders, review submission — DONE
+
+Created `src/app/%5F%5Ffake/{restock,seed-order}/route.ts` (note: that directory's real name on
+disk is percent-encoded — see the standing warning at the end of this section), extended
+`prisma/seed/index.ts` with one idempotent `seedDemoOrder()` (a DELIVERED order, `HH-260101-DEMOS`,
+for the demo customer `+252612345678` on `samsung-galaxy-s25-256gb`'s default variant — items,
+status history and a shipment), zeroed stock on that product's 512 GB/midnight variant in its seed
+fixture so one variant is genuinely out of stock everywhere, added `data-testid="product-price"`
+to `product-detail-view.tsx`'s price span, and wrote
+`tests/e2e/journeys/{05-back-in-stock,06-locale-currency,07-public-tracking,08-account-orders,
+09-review-submission}.spec.ts` plus a new shared helper `tests/e2e/helpers/demo-customer-auth.ts`.
+Committed — no sibling overlap this round (sibling's concurrent work was Phase 3's completion note
+and Phase 5's Task 1 admin/RBAC scaffold, confirmed via `git diff --stat` against no shared files).
+
+Deviations from the plan, by step:
+
+- **File names/location**: the plan's flat `tests/e2e/06-back-in-stock.spec.ts` etc. don't match
+  this codebase's real convention — `tests/e2e/journeys/01-…` through `04-…` already exist for
+  story-shaped flows, while flat files (`cart.spec.ts`, `catalog.spec.ts`, `currency.spec.ts`,
+  `smoke.spec.ts`) are feature-area smoke tests. Put these five under `journeys/`, renumbered
+  `05`–`09` (continuing after `04-coupon-loyalty`), dropping the plan's "journey 6 is search,
+  belongs to Phase 1" framing since the file list itself already starts the chain at back-in-stock.
+  No new `tests/e2e/helpers/fake-messages.ts`: `tests/e2e/helpers/auth.ts`'s `signInByOtp` and
+  `helpers/fake.ts`'s `readFakeMessages` already cover exactly what the plan's proposed helper did.
+- **The `__fake` route directory's real name is `%5F%5Ffake`** (the URL-decoded form of `__fake`'s
+  leading double underscore, which Next.js would otherwise treat as a private, unrouted folder) —
+  an existing convention from an earlier phase, not something I introduced; the two new routes had
+  to go under that exact percent-encoded path or they'd 404 forever. Worth repeating as a standing
+  warning below.
+- **`VariantPicker`'s accessible/visible option label is the raw fixture `value`, not `labelEn`**
+  (e.g. "512gb", "midnight" — lowercase, no space), a real, pre-existing bug: `parseVariantOptions`
+  (`src/features/catalog/mappers.ts`) expects each option's JSON to carry a nested
+  `label: {en, so}`, but the seed script writes the fixture's flat `labelEn`/`labelSo` fields
+  straight through, so `optionLabel()` always falls back to the raw `value`. This also explains why
+  `catalog.spec.ts`'s pre-existing `getByRole('radio', { name: '512gb' })` test already uses the
+  raw value, not a label — it was written against this same bug. Not fixed here (out of scope for
+  this task, and every catalog variant-label display depends on the current, if wrong, behavior);
+  flagging it as a real product bug for whoever next touches catalog i18n or variant seeding.
+- **StockAlertDialog, `subscribeStockAlert` and `notifyBackInStock` already existed** (an earlier
+  phase built the whole stock-alerts feature) — the plan assumed building a "Notify me" UI from
+  scratch. Journey 05 uses the real dialog (`role="dialog"`, scoped to disambiguate its submit
+  button from the same-labelled trigger button) and an anonymous phone subscription rather than
+  the plan's signed-in flow, specifically to keep it off the shared demo-customer phone (next
+  point).
+- **The demo customer's OTP sign-in needs to happen at most once per test run.** `requestOtp`
+  enforces a 60s per-phone resend cooldown and a 3-per-10-minute limit (04 §9); journeys 08 and 09
+  both need the signed-in demo customer, and two independent `signInByOtp` calls to the same phone
+  from different spec files (different OS processes under Playwright's parallel workers) reliably
+  collided on that cooldown — confirmed by deliberately reproducing it, not guessed. Fixed with a
+  new `tests/e2e/helpers/demo-customer-auth.ts`: a custom `storageState` fixture that signs in once
+  per run and caches it to `tests/e2e/.auth/demo-customer.json` (gitignored), using an OS-level
+  exclusive-create lock file as a cross-process mutex so only the first worker to reach it signs in
+  for real and every other consumer just waits for the cached file. `04-coupon-loyalty.spec.ts`
+  (earlier phase) sidesteps the same hazard a different way — a dedicated, non-shared phone per
+  test/project — which journey 05 also does now, having no real need for a signed-in identity.
+- **Journey 06's locale switch is a native `<select>`, not a button/menu** (`LocaleSwitcher`,
+  `CurrencySwitcher` — both real, pre-existing components, footer-scoped per `currency.spec.ts`'s
+  own established convention) — adapted from the plan's `getByRole('menuitem', …)` assumption.
+  Needed one extra `page.waitForLoadState('networkidle')` after the locale switch and before the
+  currency switch: the locale switch's own `startTransition` can still be in flight right after the
+  URL changes and the new page's first paint happens, and firing the currency switch's own
+  navigation-causing request too early can race it.
+- **Journey 08's account-nav test needs `exact: true`** on both the link and heading role queries —
+  without it, "Addresses" substring-matches the empty-state heading "No addresses yet" (this demo
+  customer has no seeded addresses), and on the mobile project specifically, a plain `.click()` on
+  a later nav item occasionally reports the *previous* item's active-state pill as intercepting the
+  click point for a moment right after `scrollIntoViewIfNeeded()` settles (AccountNav is a
+  horizontally-scrollable row below `lg:`); fixed with `scrollIntoViewIfNeeded()` + `click({force:
+  true})`, verified the forced click still lands on the right page every time.
+- Real strings matched the plan's literal assertions almost everywhere else (track page labels,
+  masked-phone format, review/account copy, "Download invoice", "Timeline") — confirmed by reading
+  the real components/messages rather than assuming, per this phase's running practice.
+
+**Known test-environment limitation, not a bug in this task's files**: the fake-mode rate limiter
+(`src/lib/ratelimit.ts`) is a real, identity-keyed, wall-clock-windowed in-memory counter even
+without Upstash configured — it isn't a no-op in `PROVIDER_MODE=fake`. Every e2e request in this
+container shares one loopback IP, so running the *whole* e2e suite across *both* Playwright
+projects in a single `pnpm test:e2e` invocation (one shared server process) can exhaust a
+low-ceiling identity bucket (`cart:ip` 120/60s, `stockalert:ip` 5/3600s, `review:user` 5/86400s)
+partway through, silently turning a server action into a swallowed `RATE_LIMITED` toast with no
+further effect — this is what intermittently failed journey 06 (and, independently,
+pre-existing `catalog.spec.ts` sorting/filter tests that predate this task) when run as part of a
+large combined batch, while every one of this task's five new files passed consistently, repeatedly,
+on both projects, run individually or in this task's own small group. Worth flagging for Task 29's
+full-suite gate run and the supervisor; not something to engineer around by changing the rate
+limiter itself.
+
 ## Remaining tasks
 
-Tasks 28–29 of `docs/plans/phase-04-notifications-account.md` (e2e journeys 6–8, final phase
-gate). Continuing in order.
+Task 29 of `docs/plans/phase-04-notifications-account.md` (final phase gate: full gate output,
+coverage floors, the Coverage map table, runtime-wiring sanity checks, progress note write-up).
 
 Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
 from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
-directly, not the barrel, or `pnpm build` will break the same way again.
+directly, not the barrel, or `pnpm build` will break the same way again. Also: any new route under
+`src/app/__fake` must be created at the literal path `src/app/%5F%5Ffake/...` (percent-encoded),
+never the plain `__fake` spelling, or Next.js treats it as a private folder and 404s it forever.
