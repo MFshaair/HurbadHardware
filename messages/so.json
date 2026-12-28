@@ -764,6 +764,20 @@
         "ADJUST": "Hagaajin kooxdayada",
         "REVERSAL": "La celiyay"
       }
+    },
+    "delete": {
+      "sectionTitle": "Tirtir akoonka",
+      "sectionBody": "Tirtiriddu waa joogto 30 maalmood kadib. Ka hor intaas mar kale gal si aad u joojiso.",
+      "cta": "Tirtir akoonkayga",
+      "title": "Ma tirtiraysaa akoonkaaga?",
+      "body": "Waxaan u qorsheyn doonnaa in akoonkaaga la tirtiro 30 maalmood gudahood, hadda ayaana lagaa saarayaa.",
+      "point1": "Cinwaannadaada, liiska rabitaanka iyo ogeysiisyada alaabta waa la tirtirayaa.",
+      "point2": "Dalabyadaada waan hayn doonnaa diiwaankayaga, magacaagase waa laga saarayaa.",
+      "point3": "Haddaad mar kale gasho 30 maalmood gudahood tirtiriddu way joojinaysaa.",
+      "confirmLabel": "Qor DELETE si aad u xaqiijiso",
+      "keep": "Hay akoonkayga",
+      "confirm": "Tirtir akoonka",
+      "pending": "Akoonkaaga waxaa la tirtiri doonaa {date}. Ka hor intaas mar kale gal, isla markaana way joojinaysaa."
     }
   }
 }

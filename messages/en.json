@@ -753,6 +753,20 @@
         "ADJUST": "Adjustment by our team",
         "REVERSAL": "Reversed"
       }
+    },
+    "delete": {
+      "sectionTitle": "Delete account",
+      "sectionBody": "Deleting is permanent after 30 days. Sign in again before then to cancel it.",
+      "cta": "Delete my account",
+      "title": "Delete your account?",
+      "body": "We will schedule your account for deletion in 30 days and sign you out now.",
+      "point1": "Your addresses, wishlist and stock alerts are deleted.",
+      "point2": "Your orders are kept for our records with your name removed.",
+      "point3": "Signing in again within 30 days cancels the deletion.",
+      "confirmLabel": "Type DELETE to confirm",
+      "keep": "Keep my account",
+      "confirm": "Delete account",
+      "pending": "Your account is scheduled for deletion on {date}. Sign in again before then and it will be cancelled automatically."
     }
   }
 }

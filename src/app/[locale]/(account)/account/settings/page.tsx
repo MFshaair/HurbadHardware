@@ -4,9 +4,10 @@ import type { Locale } from '@/lib/money';
 import { auth } from '@/lib/auth';
 import { redirect } from '@/lib/i18n/navigation';
 import { db } from '@/lib/db';
-import { toUserDTO } from '@/features/users';
+import { DELETION_GRACE_DAYS, toUserDTO } from '@/features/users';
 import { ProfileForm } from '@/components/account/profile-form';
 import { PhoneChangeDialog } from '@/components/account/phone-change-dialog';
+import { DeleteAccountDialog } from '@/components/account/delete-account-dialog';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,11 +32,16 @@ export default async function SettingsPage({ params }: Props) {
     return null;
   }
 
-  const [t, user] = await Promise.all([
+  const [t, tDelete, user] = await Promise.all([
     getTranslations('account.settings'),
+    getTranslations('account.delete'),
     db.user.findUniqueOrThrow({ where: { id: session.user.id } }),
   ]);
   const dto = toUserDTO(user);
+  const scrubAt =
+    user.deletionRequestedAt === null
+      ? null
+      : new Date(user.deletionRequestedAt.getTime() + DELETION_GRACE_DAYS * 86_400_000).toISOString();
 
   return (
     <div className="space-y-10">
@@ -50,6 +56,13 @@ export default async function SettingsPage({ params }: Props) {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-card p-5 dark:border-hairline-dark">
           <p className="font-mono text-sm">{dto.phone ?? t('noPhone')}</p>
           <PhoneChangeDialog currentPhone={dto.phone} country={user.country} />
+        </div>
+      </section>
+      <section>
+        <h3 className="font-display text-xl font-bold text-danger">{tDelete('sectionTitle')}</h3>
+        <div className="mt-3 rounded-lg border border-hairline bg-card p-5 dark:border-hairline-dark">
+          <p className="mb-3 text-sm text-ink-2 dark:text-on-dark-2">{tDelete('sectionBody')}</p>
+          <DeleteAccountDialog scrubAt={scrubAt} />
         </div>
       </section>
     </div>
