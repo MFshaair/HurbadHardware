@@ -91,3 +91,20 @@ tests; `pnpm build` clean (no `/admin` route yet in the route table — expected
 exists under it until Task 24's dashboard page). Merged one Phase 4 sibling push (journeys 5–9,
 back-in-stock/restock fake routes, demo-customer e2e helper) before pushing — no file overlap,
 re-ran typecheck/lint/unit after the merge.
+
+## Task 3 — Global search action and command palette (HRN-137) — DONE
+
+Commit: `dfeb883`
+
+**One real deviation from the plan's own test draft**: `tests/fixtures/factories.ts`'s `createOrder`
+takes a single input object (`{status, userId, contactPhone, ...}`), not the plan's assumed
+two-argument `createOrder('CONFIRMED', { userId, contactPhone })` — confirmed from the factory's
+real signature before writing the test, not discovered by a failing run. `createProduct`/
+`createUser`'s object-shaped calls in the plan's draft matched the real factories exactly.
+Everything else (the schema, `globalSearch`'s query shape, `createAction({auth:'staff'})` gating,
+the command-palette UI logic) checked out against the real codebase as written; only the Tailwind
+tokens needed the same real-token swap as Tasks 1–2 (`bg-cream`/`bg-card`/`border-hairline`/
+`text-ink-2`, `shadow-2` in place of the non-existent `shadow-pop`).
+
+Verification: `pnpm typecheck && pnpm lint` clean (6 more auto-fixable `no-confusing-void-expression`
+nits); `pnpm test:unit` 106 files/514 tests; `pnpm test:int` 62 files/402 tests, all green.
