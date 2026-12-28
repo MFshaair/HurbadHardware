@@ -779,5 +779,40 @@
       "confirm": "Tirtir akoonka",
       "pending": "Akoonkaaga waxaa la tirtiri doonaa {date}. Ka hor intaas mar kale gal, isla markaana way joojinaysaa."
     }
+  },
+  "reviews": {
+    "tab": "Faallooyin",
+    "listTitle": "Faallooyinka macaamiisha",
+    "sort": "Kala sooc faallooyinka",
+    "sorts": {
+      "recent": "Kuwa ugu dambeeyay",
+      "helpful": "Kuwa ugu faa'iido badan",
+      "rating_desc": "Qiimaynta ugu sarreysa",
+      "rating_asc": "Qiimaynta ugu hooseysa"
+    },
+    "count": "{count, plural, one {# faallo} other {# faallo}}",
+    "none": "Wali faallo ma jirto",
+    "stars": "{n, plural, one {# xiddig} other {# xiddig}}",
+    "barValue": "{count} faallo ({pct}%)",
+    "verified": "Iibsi la xaqiijiyay",
+    "helpful": "Waa faa'iido ({count})",
+    "writeTitle": "Qor faallo",
+    "starGlyph": "★",
+    "rating": "Qiimayntaada",
+    "titleOptional": "Cinwaan (ikhtiyaari)",
+    "body": "Faalladaada",
+    "bodyHint": "Ugu yaraan {min} xaraf.",
+    "bodyTooShort": "Fadlan qor ugu yaraan 20 xaraf.",
+    "ratingRequired": "Fadlan dooro qiimayn.",
+    "addPhoto": "Ku dar sawir",
+    "uploading": "Waa la soo gelinayaa…",
+    "uploadFailed": "Sawirkaas lama soo gelin karin.",
+    "removeImage": "Ka saar sawirka",
+    "removeImageGlyph": "×",
+    "submit": "Dir faallada",
+    "submitting": "Waa la dirayaa…",
+    "thanks": "Mahadsanid! Faalladaadu way soo muuqan doontaa marka kooxdayadu ansixiso.",
+    "notEligible": "Kaliya macaamiisha dalab la gaarsiiyay ee alaabtan ayaa faallo qori kara.",
+    "signInToReview": "<link>Gal</link> si aad faallo u qorto."
   }
 }

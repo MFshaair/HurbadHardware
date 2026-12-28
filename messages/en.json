@@ -768,5 +768,40 @@
       "confirm": "Delete account",
       "pending": "Your account is scheduled for deletion on {date}. Sign in again before then and it will be cancelled automatically."
     }
+  },
+  "reviews": {
+    "tab": "Reviews",
+    "listTitle": "Customer reviews",
+    "sort": "Sort reviews",
+    "sorts": {
+      "recent": "Most recent",
+      "helpful": "Most helpful",
+      "rating_desc": "Highest rating",
+      "rating_asc": "Lowest rating"
+    },
+    "count": "{count, plural, one {# review} other {# reviews}}",
+    "none": "No reviews yet",
+    "stars": "{n, plural, one {# star} other {# stars}}",
+    "barValue": "{count} reviews ({pct}%)",
+    "verified": "Verified purchase",
+    "helpful": "Helpful ({count})",
+    "writeTitle": "Write a review",
+    "starGlyph": "★",
+    "rating": "Your rating",
+    "titleOptional": "Title (optional)",
+    "body": "Your review",
+    "bodyHint": "At least {min} characters.",
+    "bodyTooShort": "Please write at least 20 characters.",
+    "ratingRequired": "Please choose a rating.",
+    "addPhoto": "Add photo",
+    "uploading": "Uploading…",
+    "uploadFailed": "That image could not be uploaded.",
+    "removeImage": "Remove image",
+    "removeImageGlyph": "×",
+    "submit": "Submit review",
+    "submitting": "Sending…",
+    "thanks": "Thank you! Your review will appear once our team approves it.",
+    "notEligible": "Only customers with a delivered order for this product can write a review.",
+    "signInToReview": "<link>Sign in</link> to write a review."
   }
 }
