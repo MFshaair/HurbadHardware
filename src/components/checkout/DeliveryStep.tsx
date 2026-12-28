@@ -37,12 +37,12 @@ export function DeliveryStep({
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  // The new-address form's phone defaults to the one already collected in step 1 — the
-  // customer shouldn't have to re-type it (real PhoneInput has no way to pre-fill its display,
-  // but the untouched RHF field still submits this default; fullName/city/etc. stay blank since
-  // they're genuinely new information for a new address).
+  // The new-address form's name/phone default to what was already collected in step 1 — the
+  // customer shouldn't have to retype them (real PhoneInput has no way to pre-fill its display,
+  // but the untouched RHF field still submits this default). city/street/etc. stay blank since
+  // they're genuinely new information for a new address.
   const newAddressDefaults: AddressInput = state.session.address ?? {
-    fullName: '',
+    fullName: state.session.contactName ?? '',
     phone: state.session.contactPhone ?? '',
     country,
     city: '',
