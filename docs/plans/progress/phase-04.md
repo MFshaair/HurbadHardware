@@ -454,10 +454,29 @@ pushed — no sibling overlap this round. Phase 5's moderation flow calls
 - `ORDER_BY` is typed `Record<ReviewSort, ...>`, not `Record<string, ...>`, so indexing it never
   needs a `?? ORDER_BY.recent!` fallback (non-null assertions are forbidden outside `tests/`).
 
+## Task 26 — Reviews UI: summary bars, list, write-review form, product page tab (HRN-130) — DONE
+
+`src/components/reviews/{review-summary,review-list,review-card,write-review-form,
+review-image-upload,helpful-button,reviews-tab}.tsx`, modified `product-detail-view.tsx` and the
+product page. Committed `0745c2b`, pushed — no sibling overlap this round.
+
+- The real product page already has a `Tabs` structure (built by an earlier phase) with a
+  "reviews" tab showing a `reviewsComingSoon` placeholder — added one `reviewsSlot` prop to
+  `ProductDetailView` and replaced the placeholder with it, instead of building a new Tabs system
+  as the plan assumed. Reused the page's existing `resolveRequestContext()` `userId` instead of a
+  second `auth()` call.
+- No BotID client widget anywhere — dropped entirely, same as every other BotID-gated form.
+- `RatingStars` turned out to be an async Server Component — can't render inline from a `'use
+  client'` file, so `ReviewSummary`/`ReviewCard` render their own small inline star display.
+- `review-list.tsx`'s `REVIEW_SORTS` import from the `@/features/reviews` barrel broke
+  `pnpm build` (net/tls/fs via twilio, through the barrel's `service.ts`) — caught by the build
+  itself; fixed by importing from `@/features/reviews/schemas` directly, the same barrel-import
+  trap fixed repeatedly earlier in this phase.
+
 ## Remaining tasks
 
-Tasks 26–29 of `docs/plans/phase-04-notifications-account.md` (reviews UI, Q&A feature+UI, e2e
-journeys 6–8, final phase gate). Continuing in order.
+Tasks 27–29 of `docs/plans/phase-04-notifications-account.md` (Q&A feature+UI, e2e journeys 6–8,
+final phase gate). Continuing in order.
 
 Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
 from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
