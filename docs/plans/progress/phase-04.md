@@ -473,10 +473,24 @@ product page. Committed `0745c2b`, pushed — no sibling overlap this round.
   itself; fixed by importing from `@/features/reviews/schemas` directly, the same barrel-import
   trap fixed repeatedly earlier in this phase.
 
+## Task 27 — Product Q&A feature and tab (HRN-131) — DONE
+
+`src/features/questions/{dto,schemas,service,queries,actions,index}.ts`,
+`src/components/questions/{ask-question-form,questions-tab}.tsx`, modified
+`product-detail-view.tsx` and the product page (one new `questionsSlot` prop, same pattern as
+Task 26's `reviewsSlot`). Committed `2bf6d3e`, pushed — no sibling overlap this round.
+
+- `z.cuid2()` throughout; dropped `import 'server-only'`; reused `displayAuthorName` from
+  `@/features/reviews` (safe — both are server-only modules, never reaching a client bundle).
+- No `callAs` harness — tested `askQuestionService`/`listQuestionsQuery` directly; dropped the
+  plan's "rejects an anonymous asker" case since that's purely `createAction`'s own auth gate.
+- `AskQuestionForm` imports `askQuestion` from `@/features/questions/actions` directly, not the
+  barrel — same barrel-import trap fixed repeatedly this phase.
+
 ## Remaining tasks
 
-Tasks 27–29 of `docs/plans/phase-04-notifications-account.md` (Q&A feature+UI, e2e journeys 6–8,
-final phase gate). Continuing in order.
+Tasks 28–29 of `docs/plans/phase-04-notifications-account.md` (e2e journeys 6–8, final phase
+gate). Continuing in order.
 
 Worth a heads-up to the supervisor: any future `'use client'` component that needs a Server Action
 from `@/features/orders` or `@/features/users` must import it from the `actions` submodule
