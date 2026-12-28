@@ -4,6 +4,11 @@ import { test as authedTest } from '../helpers/demo-customer-auth';
 authedTest(
   'F7: a customer with a delivered order can submit a review that awaits moderation',
   async ({ page }) => {
+    // The desktop and mobile projects both run this same spec against the same database; clear
+    // any review this demo customer already left on this product so submission isn't rejected.
+    await page.request.post('/__fake/reset-reviews', {
+      data: { phone: '+252612345678', slug: 'samsung-galaxy-s25-256gb' },
+    });
     await page.goto('/en/p/samsung-galaxy-s25-256gb');
     await page.getByRole('tab', { name: 'Reviews' }).click();
     await page.getByRole('radio', { name: '5 stars' }).click();
