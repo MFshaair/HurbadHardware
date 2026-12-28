@@ -513,6 +513,7 @@ export async function transition(input: {
           notifications.push({
             templateKey: 'ORDER_CONFIRMED',
             ...orderRecipient(order),
+            orderId: order.id,
             locale: order.locale,
             vars: {
               orderNumber: order.orderNumber,
