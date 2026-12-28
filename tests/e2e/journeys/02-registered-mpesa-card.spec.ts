@@ -24,7 +24,11 @@ test('journey 2 — M-Pesa fails, the customer retries with a card and cancellat
   await signInByOtp(page, phone);
 
   await addFirstProductToCart(page);
-  await page.goto('/en/checkout');
+  // Go via the cart page and its own "Checkout" link, as journeys 1 and 3 do — a direct
+  // page.goto('/en/checkout') can race ahead of the add-to-cart mutation's own cookie commit.
+  await page.goto('/en/cart');
+  await page.getByRole('link', { name: 'Checkout' }).click();
+  await expect(page).toHaveURL(/\/en\/checkout/);
   await fillContact(page, { name: 'Wanjiru Kamau', phone });
   await fillDeliveryAddress(page, {
     city: 'Nairobi',
