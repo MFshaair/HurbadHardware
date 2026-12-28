@@ -55,3 +55,82 @@ per the Global Constraints section).
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 104 files/510 tests; `pnpm
 test:int` 61 files/400 tests, all green.
+
+## Task 2 — Admin shell: sidebar, topbar, user menu, keyboard shortcuts (HRN-136) — DONE
+
+Commit: `ec8c645`
+
+**Real bug found and fixed in Task 1's own layout, before it ever got a chance to render**: `/admin`
+is a sibling of the `[locale]` segment under the pass-through root layout (`src/app/layout.tsx` is
+just `return children`), so it needs its own `<html>`/`<body>`/`ThemeProvider`/`globals.css`
+import — the `[locale]` layout's wrapper (confirmed by reading it) never renders for this route
+tree at all. `pnpm build` doesn't catch a missing `<html>` by itself (there's no page under
+`/admin` yet to force the issue — the dashboard page is Task 24), so this was found by reasoning
+through the real root-layout structure rather than by a failing build; fixed in
+`src/app/admin/layout.tsx` retroactively as part of this task's commit.
+
+**Every Tailwind token in the plan's own draft for this task (and carried over from Task 1) was
+wrong** — `bg-surface`, `border-line`, `bg-bg`, `bg-brand`, `text-brand-ind`/`text-brand-ink`,
+bare `text-ink-2` with no dark variant: none of these exist in `globals.css`'s real `@theme`
+block. Replaced with the real tokens confirmed from `globals.css` and from how existing components
+(`layout/empty-state.tsx`, `layout/search-box.tsx`, the Phase 4 sibling's own
+`account/page.tsx`) already use them: `bg-card` + `border-hairline` (+ `dark:border-hairline-dark`)
+for surfaces, `bg-cream`/`bg-night` for the page canvas, `text-ink-2 dark:text-on-dark-2` for
+muted text, and `bg-primary-tint text-primary-deep` for the active nav item — the exact pairing
+`globals.css`'s own comment documents as the one that clears WCAG AA 4.5:1 on that background.
+Carried the fix back into Task 1's `loading.tsx`/`error.tsx` too.
+
+Everything else in the plan's draft (the nav list and `navForRole` gating by `ROLE_RANK`, the `g o`
+/ `g p` / `/`-focuses-search keyboard shortcuts, the command-palette stub, `signOutAction` already
+existing in `src/features/auth/actions.ts`, `Badge`/`DropdownMenu*` export names) checked out
+against the real codebase exactly as written.
+
+Verification: `pnpm typecheck && pnpm lint` clean (2 auto-fixable `no-confusing-void-expression`
+nits from eslint's own `--fix`); `pnpm test:unit` 106 files/514 tests; `pnpm test:int` 61 files/400
+tests; `pnpm build` clean (no `/admin` route yet in the route table — expected, no `page.tsx`
+exists under it until Task 24's dashboard page). Merged one Phase 4 sibling push (journeys 5–9,
+back-in-stock/restock fake routes, demo-customer e2e helper) before pushing — no file overlap,
+re-ran typecheck/lint/unit after the merge.
+
+## Task 3 — Global search action and command palette (HRN-137) — DONE
+
+Commit: `dfeb883`
+
+**One real deviation from the plan's own test draft**: `tests/fixtures/factories.ts`'s `createOrder`
+takes a single input object (`{status, userId, contactPhone, ...}`), not the plan's assumed
+two-argument `createOrder('CONFIRMED', { userId, contactPhone })` — confirmed from the factory's
+real signature before writing the test, not discovered by a failing run. `createProduct`/
+`createUser`'s object-shaped calls in the plan's draft matched the real factories exactly.
+Everything else (the schema, `globalSearch`'s query shape, `createAction({auth:'staff'})` gating,
+the command-palette UI logic) checked out against the real codebase as written; only the Tailwind
+tokens needed the same real-token swap as Tasks 1–2 (`bg-cream`/`bg-card`/`border-hairline`/
+`text-ink-2`, `shadow-2` in place of the non-existent `shadow-pop`).
+
+Verification: `pnpm typecheck && pnpm lint` clean (6 more auto-fixable `no-confusing-void-expression`
+nits); `pnpm test:unit` 106 files/514 tests; `pnpm test:int` 62 files/402 tests, all green.
+
+## Task 4 — Table params and reusable AdminDataTable (HRN-138) — DONE
+
+Commit: `09edb29`
+
+**Real dependency gap, and a real version mismatch caught before it became a problem**:
+`@tanstack/react-table` was not a dependency at all. `pnpm add` without a version pin resolves the
+latest major (v9), which renamed the exact APIs the plan's code (and every later admin-table task
+built on this component) uses — `getCoreRowModel()` became `createCoreRowModel()` as part of a
+broader v9 "feature plugin" rework; confirmed by actually running the test suite against v9 first
+(`TypeError: (0 , getCoreRowModel) is not a function`) rather than assuming the plan's import was
+simply wrong. Re-installed pinned to `^8` (resolved `8.21.3`), which matches the plan's own
+documented tech-stack line ("`@tanstack/react-table` 8") and needed no code changes from the plan's
+draft once pinned.
+
+One real type error from this repo's `noUncheckedIndexedAccess: true`: `buildTableHref`'s local
+`filters` object couldn't be typed `Record<string, string | null>` because spreading
+`params.filters` (`Partial<Record<F, string>>`) makes every value provably `string | undefined`
+under strict indexed access, not just `string`; typed it as `Record<string, string | null |
+undefined>` instead of fighting the inference, since every caller already only checks truthiness.
+
+Same real-token swap as Tasks 1–3 for the rest of the plan's non-existent classes (`bg-surface-2`
+→ `bg-soft`/`dark:bg-night-3`, `border-line` → `border-hairline`, etc.).
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 108 files/521 tests; `pnpm
+test:int` 62 files/402 tests; `pnpm build` clean, all green.

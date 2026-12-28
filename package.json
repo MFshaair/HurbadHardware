@@ -61,6 +61,7 @@
     "@sentry/nextjs": "^9",
     "@supabase/supabase-js": "^2",
     "@tailwindcss/typography": "^0.5",
+    "@tanstack/react-table": "^8.21.3",
     "@upstash/ratelimit": "^2",
     "@upstash/redis": "^1",
     "botid": "^1.5.12",
