@@ -55,3 +55,39 @@ per the Global Constraints section).
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 104 files/510 tests; `pnpm
 test:int` 61 files/400 tests, all green.
+
+## Task 2 — Admin shell: sidebar, topbar, user menu, keyboard shortcuts (HRN-136) — DONE
+
+Commit: `ec8c645`
+
+**Real bug found and fixed in Task 1's own layout, before it ever got a chance to render**: `/admin`
+is a sibling of the `[locale]` segment under the pass-through root layout (`src/app/layout.tsx` is
+just `return children`), so it needs its own `<html>`/`<body>`/`ThemeProvider`/`globals.css`
+import — the `[locale]` layout's wrapper (confirmed by reading it) never renders for this route
+tree at all. `pnpm build` doesn't catch a missing `<html>` by itself (there's no page under
+`/admin` yet to force the issue — the dashboard page is Task 24), so this was found by reasoning
+through the real root-layout structure rather than by a failing build; fixed in
+`src/app/admin/layout.tsx` retroactively as part of this task's commit.
+
+**Every Tailwind token in the plan's own draft for this task (and carried over from Task 1) was
+wrong** — `bg-surface`, `border-line`, `bg-bg`, `bg-brand`, `text-brand-ind`/`text-brand-ink`,
+bare `text-ink-2` with no dark variant: none of these exist in `globals.css`'s real `@theme`
+block. Replaced with the real tokens confirmed from `globals.css` and from how existing components
+(`layout/empty-state.tsx`, `layout/search-box.tsx`, the Phase 4 sibling's own
+`account/page.tsx`) already use them: `bg-card` + `border-hairline` (+ `dark:border-hairline-dark`)
+for surfaces, `bg-cream`/`bg-night` for the page canvas, `text-ink-2 dark:text-on-dark-2` for
+muted text, and `bg-primary-tint text-primary-deep` for the active nav item — the exact pairing
+`globals.css`'s own comment documents as the one that clears WCAG AA 4.5:1 on that background.
+Carried the fix back into Task 1's `loading.tsx`/`error.tsx` too.
+
+Everything else in the plan's draft (the nav list and `navForRole` gating by `ROLE_RANK`, the `g o`
+/ `g p` / `/`-focuses-search keyboard shortcuts, the command-palette stub, `signOutAction` already
+existing in `src/features/auth/actions.ts`, `Badge`/`DropdownMenu*` export names) checked out
+against the real codebase exactly as written.
+
+Verification: `pnpm typecheck && pnpm lint` clean (2 auto-fixable `no-confusing-void-expression`
+nits from eslint's own `--fix`); `pnpm test:unit` 106 files/514 tests; `pnpm test:int` 61 files/400
+tests; `pnpm build` clean (no `/admin` route yet in the route table — expected, no `page.tsx`
+exists under it until Task 24's dashboard page). Merged one Phase 4 sibling push (journeys 5–9,
+back-in-stock/restock fake routes, demo-customer e2e helper) before pushing — no file overlap,
+re-ran typecheck/lint/unit after the merge.
