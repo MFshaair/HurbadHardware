@@ -19,6 +19,8 @@ import { isInWishlist } from '@/features/wishlist';
 import { getStoreSettings } from '@/features/store';
 import { isEligibleToReview, listReviewsQuery } from '@/features/reviews';
 import { ReviewsTab } from '@/components/reviews/reviews-tab';
+import { listQuestionsQuery } from '@/features/questions';
+import { QuestionsTab } from '@/components/questions/questions-tab';
 import { absoluteUrl, breadcrumbJsonLd, buildAlternates, jsonLdScript } from '@/lib/seo';
 import { CURRENCY_META } from '@/lib/money';
 import type { Locale } from '@/lib/money';
@@ -82,7 +84,7 @@ async function ProductContent({
 }) {
   const t = await getTranslations('catalog');
   const settings = await getStoreSettings(locale);
-  const [related, fbt, inWishlist, reviews, eligibility] = await Promise.all([
+  const [related, fbt, inWishlist, reviews, eligibility, questions] = await Promise.all([
     getRelatedProducts(product.id, locale, currency, 8, country),
     getFrequentlyBoughtTogether(product.id, locale, currency, 3, country),
     userId === null ? Promise.resolve(false) : isInWishlist(userId, product.id),
@@ -90,6 +92,7 @@ async function ProductContent({
     userId === null
       ? Promise.resolve({ eligible: false, orderItemId: null })
       : isEligibleToReview(userId, product.id),
+    listQuestionsQuery({ productId: product.id, page: 1 }),
   ]);
 
   const defaultVariant =
@@ -197,6 +200,9 @@ async function ProductContent({
             canReview={eligibility.eligible}
             isSignedIn={userId !== null}
           />
+        }
+        questionsSlot={
+          <QuestionsTab productId={product.id} questions={questions.items} isSignedIn={userId !== null} />
         }
       />
 
