@@ -178,6 +178,43 @@ describe('dispatch', () => {
     expect(await db.notificationLog.count()).toBe(1);
   });
 
+  it('attaches the invoice PDF to a paid ORDER_CONFIRMED email, not to an unpaid one (06 §2)', async () => {
+    const user = await createUser({
+      phone: null,
+      email: 'cabdi@example.com',
+      emailOptIn: true,
+      preferredChannel: 'EMAIL',
+    });
+    const paid = await createOrder({ status: 'CONFIRMED', userId: user.id, paidAt: new Date() });
+    await dispatch({
+      templateKey: 'ORDER_CONFIRMED',
+      userId: user.id,
+      orderId: paid.id,
+      locale: 'en',
+      vars,
+      dedupeKey: `ORDER_CONFIRMED:${paid.id}`,
+    });
+    expect(fakeMessages()[0]).toMatchObject({
+      channel: 'EMAIL',
+      attachments: [{ filename: `${paid.orderNumber}.pdf` }],
+    });
+    expect(
+      await db.order.findUniqueOrThrow({ where: { id: paid.id }, select: { invoiceKey: true } }),
+    ).toMatchObject({ invoiceKey: `invoices/${paid.orderNumber}.pdf` });
+
+    resetFakeMessages();
+    const unpaid = await createOrder({ status: 'PENDING_PAYMENT', userId: user.id, paidAt: null });
+    await dispatch({
+      templateKey: 'ORDER_CONFIRMED',
+      userId: user.id,
+      orderId: unpaid.id,
+      locale: 'en',
+      vars,
+      dedupeKey: `ORDER_CONFIRMED:${unpaid.id}`,
+    });
+    expect(fakeMessages()[0]).not.toHaveProperty('attachments');
+  });
+
   it('treats a guest order recipient as WhatsApp opted-in when Order.whatsappOptIn is true (06 §6)', async () => {
     const order = await createOrder({
       status: 'CONFIRMED',
