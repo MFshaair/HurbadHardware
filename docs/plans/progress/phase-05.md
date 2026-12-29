@@ -458,3 +458,62 @@ this phase. Design tokens: same swap as every prior task.
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 120 files/597 tests; `pnpm
 test:int` 71 files/436 tests; `pnpm build` clean, `/admin/orders` compiling as a real route.
+
+## Task 14 — Order service additions: shipments, shipment events, serials, internal notes; admin order actions (D5, O3, O5) (HRN-148) — DONE
+
+Commit: `09b5ebd`
+
+The biggest real gap from the plan's draft in this phase so far: `transition()` — the one function
+the plan's draft `addShipmentEvent` depends on — already exists in full from an earlier phase, with
+every side effect for every `OrderStatus` (the `SHIPPED` case already throws `SHIPMENT_REQUIRED`
+when there's no shipment; the `DELIVERED` case already stamps `order.deliveredAt` and
+`shipment.deliveredAt` via `updateMany`; notifications and domain events are already queued). The
+plan's draft `addShipmentEvent` reimplemented that deliveredAt/shippedAt stamping itself before
+calling `transition()`, which would have double-written and drifted from the real transition's own
+timestamp. Implemented `addShipmentEvent` to only ever create the raw `ShipmentEvent` row and, when
+its mapped status differs from the order's current one and `canTransition` allows it, call the
+existing `transition()` and let it own every side effect — no direct `shipment.deliveredAt`/
+`shippedAt` write of my own.
+
+Two real type mismatches against `state-machine.ts`, caught by `typecheck` before any test ran:
+the real `Actor` type discriminates on a `kind` field (`{kind:'staff', userId, role}`), not `type`
+as the plan's draft `OrderActor`/`Extract<OrderActor, {type:'staff'}>` assumed — there is no
+exported `OrderActor` type at all, only `Actor`; and the real `TransitionableOrder` takes a single
+`hasCodPayment: boolean`, not the `shipmentCount`/`paymentMethod` fields the plan's draft
+`canTransition(...)` call passed, which don't exist on that type. Fixed `addShipmentEvent` to
+build `hasCodPayment` from the order's own payments list, matching exactly how the real
+`transition()` derives it internally.
+
+`payments/service.ts`'s real `captureCodPayment` takes one `{orderId, actorId}` object, not two
+positional arguments as the plan's admin-action draft called it (`captureCodPayment(orderId,
+actorId)`) — fixed to `captureCodPayment({ orderId: input.orderId, actorId: ... })`.
+`requestRefund`/`markRefundManual` already matched the plan's object-spread calls exactly.
+
+The Task 6 generic-inference bug (an `audit.entityId` callback's `out` parameter, when annotated
+with a narrower type than the handler's actual return object, silently narrows the whole action's
+inferred return type to that subset) recurred here: `adminAddShipment`'s and `adminRequestRefund`'s
+`entityId: (_input, out: { id: string }) => out.id` compiled fine on its own but collapsed
+`refund.data` to `{ id: string }` everywhere the action was awaited, caught only once the test's
+own `refund.data.status` access failed `typecheck`. Fixed by annotating `out` with the handler's
+full real return shape in both places, matching the fix pattern already established in Task 6.
+
+Factory/test fixes, all in the same family as every prior task: `createOrder`'s real signature
+(confirmed again from `orders/access.test.ts`) takes one options object with `status` inside it,
+not two positional arguments as the plan's draft test called it everywhere. The plan's own note
+anticipated this and asked for `paymentMethod`/`paid`/`withShipment` overrides on the factory if
+missing — none existed, so extended `createOrder` to optionally create a matching `Payment` row
+(via the existing `providerNameForMethod` lookup from `payments/registry.ts`, not a new mapping)
+and/or a bare `Shipment` row. Separately: `createOrder` with no `items` creates zero `OrderItem`
+rows — the plan's own `setSerials` test assumed one existed for free; fixed by creating a real
+product/variant and passing it through `items:`. The refund test's "unsupported provider becomes
+MANUAL" assumption doesn't hold under this test environment's `fakePaymentProvider`
+(`PROVIDER_MODE=fake`), which always returns `SUCCEEDED` from `refund()` *unless* the caller's
+`reason` string literally contains the word `"UNSUPPORTED"` (an existing scripting convention,
+confirmed from `tests/fakes/fake-payment-provider.ts` and reused by
+`tests/integration/payments/refunds.test.ts`'s own MANUAL-path test) — fixed by putting that literal
+word in the refund reason. The same test's final `reason: 'x'` on the plan's `tooMuch` case also
+violated the schema's own `reason.min(3)` before reaching the business check it meant to exercise
+— fixed with a longer reason string.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 121 files/599 tests; `pnpm
+test:int` 73 files/449 tests. No `src/app/**` files touched by this task, so no `pnpm build` run.
