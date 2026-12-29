@@ -1,14 +1,23 @@
 'use server';
 
+import { revalidateTag } from 'next/cache';
 import { createAction } from '@/lib/action';
 import { serializeForAudit } from '@/features/admin/audit';
 import {
   adminProductInputSchema,
   archiveProductSchema,
   bulkSetProductStatusSchema,
+  moveCategorySchema,
   setProductStatusSchema,
+  upsertCategorySchema,
 } from './schemas';
-import { adminUpsertProduct as upsertProductService, archiveProduct, setProductStatus } from './service';
+import {
+  adminUpsertProduct as upsertProductService,
+  archiveProduct,
+  moveCategory,
+  setProductStatus,
+  upsertCategory,
+} from './service';
 import { revalidateProduct } from './revalidate';
 
 export const adminUpsertProduct = createAction({
@@ -65,5 +74,37 @@ export const adminArchiveProduct = createAction({
     ctx.audit.setAfter(serializeForAudit({ ...after }));
     revalidateProduct(after.id, after.categoryId, after.brandId);
     return { id: after.id };
+  },
+});
+
+export const adminUpsertCategory = createAction({
+  schema: upsertCategorySchema,
+  auth: 'manager',
+  audit: {
+    entityType: 'Category',
+    action: 'UPDATE',
+    entityId: (_input, out: { id: string; path: string }) => out.id,
+  },
+  handler: async (input, ctx) => {
+    const { before, after } = await upsertCategory(input);
+    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    ctx.audit.setAfter(serializeForAudit({ ...after }));
+    revalidateTag(`category:${after.id}`);
+    revalidateTag('catalog');
+    return { id: after.id, path: after.path };
+  },
+});
+
+export const adminMoveCategory = createAction({
+  schema: moveCategorySchema,
+  auth: 'manager',
+  audit: { entityType: 'Category', action: 'UPDATE', entityId: (input) => input.categoryId },
+  handler: async (input, ctx) => {
+    const { before, after, rewritten } = await moveCategory(input);
+    ctx.audit.setBefore(before);
+    ctx.audit.setAfter(after);
+    revalidateTag(`category:${input.categoryId}`);
+    revalidateTag('catalog');
+    return { rewritten };
   },
 });
