@@ -1,6 +1,5 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
 import { createAction } from '@/lib/action';
 import { serializeForAudit } from '@/features/admin/audit';
 import {
@@ -10,13 +9,7 @@ import {
   setProductStatusSchema,
 } from './schemas';
 import { adminUpsertProduct as upsertProductService, archiveProduct, setProductStatus } from './service';
-
-export function revalidateProduct(productId: string, categoryId?: string, brandId?: string | null): void {
-  revalidateTag(`product:${productId}`);
-  if (categoryId) revalidateTag(`category:${categoryId}`);
-  if (brandId) revalidateTag(`brand:${brandId}`);
-  revalidateTag('catalog');
-}
+import { revalidateProduct } from './revalidate';
 
 export const adminUpsertProduct = createAction({
   schema: adminProductInputSchema,
