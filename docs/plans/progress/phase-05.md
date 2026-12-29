@@ -289,3 +289,50 @@ before writing the test.
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 110 files/526 tests; `pnpm
 test:int` 66 files/415 tests; `pnpm build` clean, `/admin/products` now a real compiled route.
+
+## Task 9 — Product editor (six tabs) at `/admin/products/[id]` and `/admin/products/new` (HRN-143) — DONE
+
+Commit: `7516819`
+
+**One real import/prop mismatch, caught before writing any code**: the plan's Prerequisites table
+assumed `src/components/Markdown.tsx` exporting `Markdown({source})`. The real shared component is
+`src/components/ui/markdown.tsx`, takes `children` (a string) rather than a `source` prop, and
+already wraps its own `prose dark:prose-invert` container — `MarkdownField`'s preview tab passes
+the value as `children` directly rather than re-wrapping it in another `prose` div.
+
+**One real Radix UI testing gotcha** (first test in this phase to click a `TabsTrigger`):
+`fireEvent.click` on a Radix tab left the preview panel's `data-state` at `"inactive"` — confirmed
+by actually running it and inspecting the rendered DOM, not assumed. Radix's tab activation needs
+the fuller pointer-event sequence `@testing-library/user-event`'s `click()` provides. Switched the
+`MarkdownField` test to `userEvent.click`, which fixed it immediately.
+
+**Real lint findings, not just nits**: three genuine `no-non-null-assertion` violations — one
+(`form.id!` in `archive()`) fixed by narrowing a local `const` instead; two more
+(`.filter((v) => v.id).map((v) => ({ id: v.id!, ... }))`, needed by both the Media and Promotions
+tabs since each needs every variant's *real saved* id) replaced with one shared
+`flatMap`-based `savedVariantOptions` computed once instead of asserting non-null twice.
+`UnsavedChangesGuard`'s `e.returnValue = ''` was flagged as a deprecated no-op —
+`e.preventDefault()` alone already triggers the generic "leave site?" prompt in every evergreen
+browser, so it was simply dropped rather than silenced.
+
+**Verified live, end to end, not just by the component unit tests**: a throwaway Playwright script
+(written, run, deleted) signed in as a seeded ADMIN and drove the real `/admin/products/new` form
+— filled General fields, picked a real category, set the one default variant's SKU on the
+Variants tab (the blank-template default variant genuinely requires this before the schema accepts
+it — by design, not a bug, confirmed once a complete submission succeeded), clicked Save, and
+confirmed the redirect to `/admin/products/<id>` with a success toast. Then exercised all six tabs
+on the saved product: Content (typed markdown, switched to Preview, saw a real rendered heading),
+Variants (table rendered), Media (uploader visible once the product has an id, as designed),
+Specifications (a real attribute set's SELECT/TEXT/NUMBER fields rendered for the chosen category),
+and Promotions (empty state). Two self-inflicted false alarms along the way, from re-running the
+same throwaway script repeatedly, logged for honesty rather than silently retried: the sign-in
+step itself stopped completing after three attempts — the auth flow's own `otp:phone` rate limit
+(3 magic-link requests per 10 minutes) applies to the email channel too, confirmed from
+`src/features/auth/actions.ts`, not a bug — worked around with a second seeded admin account, not
+by touching any real rate-limiting code; and a `Unique constraint failed on the fields: (slug)`
+from reusing the literal product name "Smoke Test Phone" across runs (same name → same slugified
+value) — fixed by making the script's product name unique per run.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 113 files/557 tests; `pnpm
+test:int` 66 files/415 tests; `pnpm build` clean with all three product-editor routes compiling;
+live Playwright smoke check as described above.
