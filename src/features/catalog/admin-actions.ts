@@ -1,0 +1,76 @@
+'use server';
+
+import { revalidateTag } from 'next/cache';
+import { createAction } from '@/lib/action';
+import { serializeForAudit } from '@/features/admin/audit';
+import {
+  adminProductInputSchema,
+  archiveProductSchema,
+  bulkSetProductStatusSchema,
+  setProductStatusSchema,
+} from './schemas';
+import { adminUpsertProduct as upsertProductService, archiveProduct, setProductStatus } from './service';
+
+export function revalidateProduct(productId: string, categoryId?: string, brandId?: string | null): void {
+  revalidateTag(`product:${productId}`);
+  if (categoryId) revalidateTag(`category:${categoryId}`);
+  if (brandId) revalidateTag(`brand:${brandId}`);
+  revalidateTag('catalog');
+}
+
+export const adminUpsertProduct = createAction({
+  schema: adminProductInputSchema,
+  auth: 'manager',
+  audit: {
+    entityType: 'Product',
+    action: 'UPDATE',
+    entityId: (_input, out: { id: string; slug: string }) => out.id,
+  },
+  handler: async (input, ctx) => {
+    const { id, slug, before, after } = await upsertProductService(input);
+    if (before) ctx.audit.setBefore(serializeForAudit({ ...(before as Record<string, unknown>) }));
+    ctx.audit.setAfter(serializeForAudit({ ...(after as Record<string, unknown>) }));
+    revalidateProduct(id, input.categoryId, input.brandId);
+    return { id, slug };
+  },
+});
+
+export const adminSetProductStatus = createAction({
+  schema: setProductStatusSchema,
+  auth: 'manager',
+  audit: { entityType: 'Product', action: 'STATUS_CHANGE', entityId: (input) => input.productId },
+  handler: async (input, ctx) => {
+    const { before, after } = await setProductStatus(input.productId, input.status);
+    ctx.audit.setBefore({ status: before.status });
+    ctx.audit.setAfter({ from: before.status, to: after.status, note: null });
+    revalidateProduct(after.id, after.categoryId, after.brandId);
+    return { id: after.id, status: after.status };
+  },
+});
+
+export const adminBulkSetProductStatus = createAction({
+  schema: bulkSetProductStatusSchema,
+  auth: 'manager',
+  audit: { entityType: 'Product', action: 'STATUS_CHANGE', entityId: (input) => input.productIds.join(',') },
+  handler: async (input, ctx) => {
+    const results = [];
+    for (const productId of input.productIds) results.push(await setProductStatus(productId, input.status));
+    ctx.audit.setBefore({ products: results.map((r) => ({ id: r.before.id, status: r.before.status })) });
+    ctx.audit.setAfter({ from: null, to: input.status, note: `bulk (${results.length})` });
+    for (const r of results) revalidateProduct(r.after.id, r.after.categoryId, r.after.brandId);
+    return { updated: results.length };
+  },
+});
+
+export const adminArchiveProduct = createAction({
+  schema: archiveProductSchema,
+  auth: 'manager',
+  audit: { entityType: 'Product', action: 'DELETE', entityId: (input) => input.productId },
+  handler: async (input, ctx) => {
+    const { before, after } = await archiveProduct(input.productId);
+    ctx.audit.setBefore(serializeForAudit({ ...before }));
+    ctx.audit.setAfter(serializeForAudit({ ...after }));
+    revalidateProduct(after.id, after.categoryId, after.brandId);
+    return { id: after.id };
+  },
+});
