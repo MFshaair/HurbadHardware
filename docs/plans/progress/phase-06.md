@@ -132,3 +132,25 @@ build.
   same runtime behaviour, no assertion needed.
 - 5 unit + 7 integration tests pass. Full gate green: typecheck, lint, 585 unit tests, 422
   integration tests, i18n:check, build.
+
+## Task 6 — Assistant service: rate limit, tool loop, streaming events — DONE
+
+`src/features/assistant/{service,index}.ts`, `tests/unit/features/assistant/service.test.ts`.
+
+- **`logger.error`'s real signature is `(msg: string, fields?: Fields)`** — message first, not
+  the plan's assumed `(fields, msg)` object-first call. Swapped to
+  `logger.error('assistant turn failed', { err, sessionKey: input.sessionKey })`.
+- The plan's own literal test mocks `@/features/assistant/repository` via `importOriginal` +
+  `typeof import(...)`, which this repo's `@typescript-eslint/consistent-type-imports` config
+  rejects (inline `import()` type expressions are forbidden). The mock doesn't actually need the
+  real module's other exports (the service only imports `loadConversation`/`saveConversation` as
+  values and `StoredMessage` as a type, which is erased) — replaced with a plain
+  `vi.mock('@/features/assistant/repository', () => ({ MAX_STORED_MESSAGES: 20, loadConversation:
+  ..., saveConversation: ... }))`, no `importOriginal` needed.
+- Two more `.filter(...).map((e) => (e.type === 'text-delta' ? e.text : ''))` instances (same
+  always-true-ternary pattern already fixed in Task 2's fake-llm test) — same type-guard-filter fix.
+- `toolDeps()`'s `as unknown as ToolDeps` cast became redundant once every field actually matched
+  `ToolDeps`'s shape (after Task 3's `categoryName` fix) — removed it, letting the function's own
+  return-type annotation do the checking.
+- All 8 tests pass on the first implementation attempt (after the fixture/lint adaptations above).
+  Full gate green: typecheck, lint, 596 unit tests, 426 integration tests, i18n:check, build.
