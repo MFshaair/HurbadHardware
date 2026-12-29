@@ -263,3 +263,29 @@ default.
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 110 files/526 tests; `pnpm
 test:int` 65 files/412 tests; `pnpm build` clean.
+
+## Task 8 — Products list query, `/admin/products` table, bulk status (HRN-142) — DONE
+
+Commit: `4b5b0bc`
+
+**One real Next.js build constraint, not a typecheck/lint-catchable issue**: `revalidateProduct`
+(a plain synchronous cache-invalidation helper) was exported from `admin-actions.ts` alongside its
+`'use server'` directive — Next.js requires *every* export of a `'use server'` file to be an async
+Server Action, and `pnpm build`'s Server Actions analysis only runs this check once some client
+component actually imports from that module. Task 7 already had this latent bug, but
+`pnpm build` stayed clean for it because nothing on the client side imported
+`@/features/catalog/admin-actions` yet; `ProductsTable.tsx` (`'use client'`), added in this task,
+was the first. Fixed by moving `revalidateProduct` into its own plain
+`src/features/catalog/revalidate.ts` rather than making it async (it was never meant to be
+client-callable) — re-ran `pnpm build` to confirm `/admin/products` now compiles.
+
+Everything else in the plan's draft (`listAdminProducts`'s raw-SQL price sort, `getAdminProduct`,
+`getProductEditorRefs`, `listAttributeSets`, the page and `ProductsTable` component) matched the
+real schema, factories and established component conventions once the usual non-existent Tailwind
+tokens were swapped for the real ones. The one real test fix: the plan's own test passed
+`stock`/`priceUsdCents` as top-level `createProduct()` fields: the real factory only accepts them
+nested under `variants: [{priceUsdCents, stock}]` — confirmed from the factory's actual signature
+before writing the test.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 110 files/526 tests; `pnpm
+test:int` 66 files/415 tests; `pnpm build` clean, `/admin/products` now a real compiled route.
