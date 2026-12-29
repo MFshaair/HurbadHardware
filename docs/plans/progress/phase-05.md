@@ -225,3 +225,41 @@ the same way at both call sites.
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 110 files/526 tests; `pnpm
 test:int` 64 files/407 tests; `pnpm build` clean.
+
+## Task 7 — Catalog admin schemas and `adminUpsertProduct` nested transaction (HRN-141) — DONE
+
+Commit: `28cee14`
+
+**`src/features/catalog/service.ts` is a new file, not a modification** — the plan's "Modify" list
+assumed it already existed, but Phase 1 only ever needed read-side catalog code
+(`queries.ts`/`dto.ts`/`actions.ts`); there was no mutation-side service file to extend. Created it
+fresh. `adminUpsertProduct` does the full product aggregate (scalar fields, both translations,
+variant create/update/delete-or-deactivate depending on order references, media metadata,
+full attribute-value replace) in one transaction; per RECONCILIATION E1 there are no separate
+`adminUpsertVariant`/`adminDeleteVariant` actions.
+
+Used this codebase's established `z.cuid2()`/`z.enum([...])` conventions for id and Prisma-enum
+fields (confirmed from `media/schemas.ts` and every other `schemas.ts` in the repo) instead of the
+plan's `z.nativeEnum(ProductStatus)`/bare `z.string().min(1)`. Dropped `z.number().finite()` —
+eslint's `no-deprecated` rule flagged it as a no-op in Zod 4, which already excludes `Infinity` by
+default.
+
+**Two real test-fixture problems, both caught by actually running the tests, not by inspection**:
+1. The plan's `db.category.findFirstOrThrow({where:{depth:{gt:0}}})` found nothing — every test run
+   wipes `Category`/`Attribute`/`AttributeSet`/* via `truncateAll()` (none are in `truncate.ts`'s
+   `KEEP` list), and the shared `createProduct()` factory's own category never sets an
+   `attributeSetId` anyway, so neither source could supply a category with a real required
+   attribute for the ACTIVE-status validation test. Built a small per-test helper that creates a
+   fresh category with exactly one required attribute + option.
+2. Two of the plan's own test cases spread the *original* `AdminProductInput` (whose `variants`
+   carry no `id`) into a second `adminUpsertProduct` call while also setting the product's `id` —
+   the service correctly treats an id-less variant as a new one, so this collided on the variant's
+   unique `sku` and the whole update failed silently inside `createAction`'s try/catch (neither
+   test checked `.ok` on that second call). Showed up as the audit-log test getting 1 row instead
+   of 2, and the slug-history test getting an empty array instead of `['test-phone-x']` — real
+   assertion failures, not predicted ones. Fixed by fetching the created variants' real ids
+   (matched by sku) before the second call, the same pattern the plan's own *first* test case
+   already used correctly for its round-trip update.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 110 files/526 tests; `pnpm
+test:int` 65 files/412 tests; `pnpm build` clean.
