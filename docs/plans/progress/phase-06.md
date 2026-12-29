@@ -113,3 +113,22 @@ sketch") — no deviations, no external signatures to adapt (just `Locale`/`Curr
 `CountryCode` from `@prisma/client`, already confirmed real in earlier tasks). All 9 tests pass on
 the first run. Full gate green: typecheck, lint, 580 unit tests, 415 integration tests, i18n:check,
 build.
+
+## Task 5 — Conversation persistence and the chat request schema — DONE
+
+`src/features/assistant/{repository,schemas}.ts`, `tests/unit/features/assistant/schemas.test.ts`,
+`tests/integration/assistant/repository.test.ts`.
+
+- **`src/lib/db.ts` exports `db`, not `prisma`** — every other module/test in this codebase already
+  uses `db` (confirmed, not assumed); adapted both the implementation and the integration test's
+  import and every call site from the plan's literal `prisma`.
+- `AssistantConversation` model already exists in `prisma/schema.prisma` with exactly the plan's
+  assumed shape — no migration needed.
+- A real TS-narrowing issue with the plan's own literal code: `raw.filter(isStoredMessage)`
+  (a type-predicate function over `unknown`) doesn't narrow `Prisma.JsonValue[]` to
+  `StoredMessage[]` under this project's strict settings (`StoredMessage` has no index signature,
+  so it isn't structurally assignable to `JsonValue`, which a type predicate's parameter type must
+  accept). Rewrote as `raw.map(toStoredMessage).filter((m): m is StoredMessage => m !== null)` —
+  same runtime behaviour, no assertion needed.
+- 5 unit + 7 integration tests pass. Full gate green: typecheck, lint, 585 unit tests, 422
+  integration tests, i18n:check, build.
