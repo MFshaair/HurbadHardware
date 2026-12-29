@@ -197,3 +197,30 @@ build.
   above). Full gate green: typecheck, lint, 598 unit tests, 432 integration tests, i18n:check
   (708 keys, unchanged — no new UI strings this task), build (`/api/ai/chat` compiles as a
   dynamic route alongside every other Phase 0–6-so-far and Phase 5-so-far route).
+
+## Task 8 — Client SSE hook `useAssistantChat` — DONE
+
+`src/components/assistant/use-assistant-chat.ts`,
+`tests/unit/components/assistant/use-assistant-chat.test.ts`.
+
+- Implemented verbatim per the plan (frame buffering across chunk boundaries, product-card
+  dedupe by slug, abort/reset, the one-in-flight-`send`-at-a-time guard) — the logic itself needed
+  no behavioural changes, only two categories of fixups to satisfy this repo's stricter lint/type
+  config than the plan anticipated:
+  - `@typescript-eslint/no-base-to-string` rejected the plan's literal `String(data.text ?? '')`
+    and `String(data.code ?? 'INTERNAL')` (`data` is `Record<string, unknown>`, so `data.text`/
+    `data.code` could in principle be an object that stringifies to `[object Object]`) — replaced
+    both with an explicit `typeof x === 'string' ? x : <fallback>` narrowing instead of `String()`.
+  - The test's `fetchMock = vi.fn(async () => sseResponse(...))` (no parameters in the plan's own
+    literal arrow function) makes TS infer a zero-argument mock, so `fetchMock.mock.calls[1]` is a
+    0-length tuple — fixed by giving the mock an explicit `(..._args: Parameters<typeof fetch>)`
+    signature; separately, `@typescript-eslint/no-confusing-void-expression` (arrow-shorthand
+    `() => expect(...)` — `expect()` returns a value, which the rule reads as suspicious as a bare
+    "fire and forget" shorthand) was auto-fixed to braced bodies by `eslint --fix`, and two
+    remaining issues it couldn't auto-fix (`no-unsafe-optional-chaining` on
+    `calls[1]?.[1]!`, and `no-empty-function` on `let release: () => void = () => {}`) were fixed
+    by destructuring `const [, init] = fetchMock.mock.calls[1]!` instead of chaining `?.[1]!`, and
+    by writing the placeholder as `() => undefined` instead of an empty body.
+- All 8 tests pass. Full gate green: typecheck, lint, 607 unit tests, 440 integration tests
+  (unchanged from Task 7 — no new integration tests this task), i18n:check (708 keys, unchanged),
+  build.
