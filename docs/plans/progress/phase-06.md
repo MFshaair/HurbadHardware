@@ -104,3 +104,12 @@ that touches it — see each task's own section for the specific adaptation.
   guard instead, per this repo's no-unnecessary-assertion standard.
 - All 11 tests pass. Full gate green: typecheck, lint, 571 unit tests, 415 integration tests,
   i18n:check, build.
+
+## Task 4 — Assistant system prompt — DONE
+
+`src/features/assistant/prompt.ts`, `tests/unit/features/assistant/prompt.test.ts`. Implemented
+verbatim per the plan's own instruction ("the prompt text is part of the specification, not a
+sketch") — no deviations, no external signatures to adapt (just `Locale`/`CurrencyCode`/
+`CountryCode` from `@prisma/client`, already confirmed real in earlier tasks). All 9 tests pass on
+the first run. Full gate green: typecheck, lint, 580 unit tests, 415 integration tests, i18n:check,
+build.
