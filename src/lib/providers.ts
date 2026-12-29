@@ -2,12 +2,15 @@ import type { NotificationChannel } from '@prisma/client';
 import type { MessageChannel } from '@/features/notifications/ports';
 import type { RateSource } from '@/features/currency/ports';
 import { OxrRateSource } from '@/features/currency/providers/oxr';
+import type { LlmClient } from '@/features/assistant/ports';
+import { AnthropicLlmClient } from '@/features/assistant/providers/anthropic';
 import { env } from '@/lib/env';
 import type { ObjectStorage } from '@/lib/storage/ports';
 import { R2Storage } from '@/lib/storage/r2';
 import { FakeStorage } from '@tests/fakes/fake-storage';
 import { getFakeChannel } from '@tests/fakes/fake-channel';
 import { FakeRateSource } from '@tests/fakes/fake-rate-source';
+import { FakeLlmClient } from '@tests/fakes/fake-llm';
 import {
   TwilioWhatsAppChannel,
   TwilioSmsChannel,
@@ -55,4 +58,22 @@ export function getRateSource(): RateSource {
   if (!env.OXR_APP_ID) throw new Error('OXR_APP_ID is required when PROVIDER_MODE=live');
   rateSourceSingleton = new OxrRateSource(env.OXR_APP_ID);
   return rateSourceSingleton;
+}
+
+let llmSingleton: LlmClient | null = null;
+
+export function getLlmClient(): LlmClient {
+  if (llmSingleton) return llmSingleton;
+  if (env.PROVIDER_MODE === 'fake') {
+    llmSingleton = new FakeLlmClient();
+    return llmSingleton;
+  }
+  if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is required when PROVIDER_MODE=live');
+  llmSingleton = new AnthropicLlmClient(env.ANTHROPIC_API_KEY);
+  return llmSingleton;
+}
+
+/** Test-only: reset the singleton between integration tests. */
+export function __resetLlmClient(): void {
+  llmSingleton = null;
 }

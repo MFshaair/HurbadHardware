@@ -57,3 +57,59 @@ that touches it — see each task's own section for the specific adaptation.
   own documentation, not just one).
 - Full gate green: typecheck, lint, 554 unit tests, 407 integration tests, i18n:check (708 keys),
   build.
+
+## Task 2 — Assistant ports, Anthropic client and fake LLM — DONE
+
+`src/features/assistant/{ports,providers/anthropic}.ts`, `tests/fakes/fake-llm.ts`, modified
+`src/lib/providers.ts` (`getLlmClient()`/`__resetLlmClient()`).
+
+- `src/lib/providers.ts` already uses plain static top-level imports for every other fake
+  (`FakeStorage`, `getFakeChannel`, `FakeRateSource`), never `require`/dynamic `import()` — the
+  plan's own Step 3 note explicitly says to follow whichever pattern is real; used a plain static
+  `import { FakeLlmClient } from '@tests/fakes/fake-llm'` instead of its literal `require`-based
+  snippet.
+- **Real `@anthropic-ai/sdk@0.110.0`'s `ToolUseBlock` requires a `caller: DirectCaller |
+  ServerToolCaller | ...` field** the plan's code never sets (written against an older SDK
+  version) — added `caller: { type: 'direct' }` everywhere a `ToolUseBlock` is constructed
+  (`tests/fakes/fake-llm.ts`, the anthropic-client test's own fixture).
+- **Found a real test-isolation bug in the plan's own literal test code**: `anthropic-client.test
+  .ts`'s `streamMock` is a module-scope `vi.fn()` never cleared between the file's two tests, so
+  the second test's `streamMock.mock.calls[0]` silently read the *first* test's call args instead
+  of its own — added a `beforeEach(() => streamMock.mockClear())`.
+- Minor cleanup in `fake-llm.ts`: renamed the inner `input` local (shadowing the outer `ChatInput`
+  parameter of the same name) to `toolInput`.
+- Full gate green: typecheck, lint, 560 unit tests, 412 integration tests, i18n:check, build.
+
+## Task 3 — Assistant tools — DONE
+
+`src/features/assistant/tools.ts`, `tests/unit/features/assistant/tools.test.ts`.
+
+- Real DTO shapes are close to the plan's assumptions but strict mode caught several test-fixture
+  gaps the plan's own loosely-typed example glossed over: `CompareDTO` needs `categoryName`,
+  `CompareRowDTO` needs `unit: string | null`, `ListingDTO.pageSize` is the literal type `24` (an
+  inline mock without an explicit `Promise<ListingDTO>` return-type annotation doesn't get that
+  literal narrowed), and `getProductBySlug`'s mocks must return a full `ProductDetailDTO`, not a
+  bare `ProductCardDTO` — added a shared `detail()` fixture helper (mirroring the existing `card()`
+  one) and used it everywhere a full detail object was needed instead of ad hoc partial objects.
+- `ctx.currency === 'USD' ? 'USD' : ctx.currency` in the plan's own `listProducts` call is a
+  no-op ternary (both branches are literally `ctx.currency`) — simplified to plain `ctx.currency`.
+- `listProducts`'s real signature takes an optional 4th `country` argument; the plan's own test
+  asserts a 3-argument call (`toHaveBeenCalledWith` checks arity), so left it at the SO default
+  rather than pass `ctx.country` — the assistant's catalog search is therefore warehouse-scoped to
+  Somalia regardless of the customer's actual country for now, matching the plan's own specified
+  test exactly rather than silently diverging; worth a note for Phase 7 or a later revisit if a
+  customer in another country ever notices unavailable-elsewhere stock in assistant results.
+- One `as ProductDetailDTO` in the plan's own literal code (after an already-checked
+  non-null invariant) replaced with a `.filter((d): d is ProductDetailDTO => d !== null)` type
+  guard instead, per this repo's no-unnecessary-assertion standard.
+- All 11 tests pass. Full gate green: typecheck, lint, 571 unit tests, 415 integration tests,
+  i18n:check, build.
+
+## Task 4 — Assistant system prompt — DONE
+
+`src/features/assistant/prompt.ts`, `tests/unit/features/assistant/prompt.test.ts`. Implemented
+verbatim per the plan's own instruction ("the prompt text is part of the specification, not a
+sketch") — no deviations, no external signatures to adapt (just `Locale`/`CurrencyCode`/
+`CountryCode` from `@prisma/client`, already confirmed real in earlier tasks). All 9 tests pass on
+the first run. Full gate green: typecheck, lint, 580 unit tests, 415 integration tests, i18n:check,
+build.
