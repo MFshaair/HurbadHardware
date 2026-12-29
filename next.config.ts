@@ -7,6 +7,11 @@ const mediaHost = process.env.NEXT_PUBLIC_MEDIA_HOST;
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // `pnpm typecheck` and `pnpm lint` already gate CI before merge; re-running both inside
+  // `next build` duplicates that work and was pushing the Vercel build container's memory
+  // past its limit (OOM after a successful webpack compile, during Next's own type-check pass).
+  typescript: { ignoreBuildErrors: true },
+  eslint: { ignoreDuringBuilds: true },
   experimental: { serverActions: { bodySizeLimit: '2mb' } },
   images: {
     formats: ['image/avif', 'image/webp'],

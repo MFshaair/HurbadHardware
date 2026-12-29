@@ -12,7 +12,6 @@ import { notificationRequestedSchema, type NotificationRequestedData } from '@/l
 import { AppError } from '@/lib/errors';
 import { getMessageChannel, storage } from '@/lib/providers';
 import { getOrderByNumber } from '@/features/orders/service';
-import { renderInvoicePdf } from '@/features/orders/invoice';
 import { EMAIL_EXCLUDED, EMAIL_ONLY, TEMPLATES } from './templates';
 
 export type RequestNotificationInput = NotificationRequestedData;
@@ -315,6 +314,7 @@ async function invoiceAttachment(orderId: string): Promise<{ filename: string; c
     const value = rows.find((r) => r.key === k)?.value;
     return typeof value === 'string' ? value : fallback;
   };
+  const { renderInvoicePdf } = await import('@/features/orders/invoice');
   const content = await renderInvoicePdf({
     order: aggregate,
     store: {
