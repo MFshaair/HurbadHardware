@@ -6,6 +6,7 @@ import type {
   DeliveryZone,
   Order,
   OrderStatus,
+  PaymentMethod,
   Prisma,
   Product,
   Promotion,
@@ -17,6 +18,7 @@ import type {
 import { db } from '@/lib/db';
 import { buildOptionsKey } from '../../prisma/seed/lib';
 import { generateOrderNumber } from '@/features/orders/order-number';
+import { providerNameForMethod } from '@/features/payments/registry';
 
 let counter = 0;
 const next = (): number => ++counter;
@@ -295,6 +297,9 @@ export async function createOrder(input: {
   loyaltyPointsRedeemed?: number;
   contactName?: string;
   createdAt?: Date;
+  paymentMethod?: PaymentMethod;
+  paid?: boolean;
+  withShipment?: boolean;
 }): Promise<Order> {
   const country = input.country ?? 'SO';
   const warehouse = await db.warehouse.findFirstOrThrow({
@@ -325,23 +330,26 @@ export async function createOrder(input: {
         )
       : [];
   const total = input.totalUsdCents ?? (itemData.reduce((s, i) => s + i.lineTotalUsdCents, 0) || 100_000);
-  return db.order.create({
+  const totalMinor = input.totalMinor ?? total;
+  const currency = input.currency ?? 'USD';
+  const paid = input.paid ?? false;
+  const order = await db.order.create({
     data: {
       orderNumber: generateOrderNumber(),
       status: input.status,
       userId: input.userId ?? null,
       guestToken: input.cartToken ?? null,
       country,
-      currency: input.currency ?? 'USD',
+      currency,
       exchangeRate: '1',
       subtotalUsdCents: total,
       totalUsdCents: total,
-      totalMinor: input.totalMinor ?? total,
+      totalMinor,
       contactName: input.contactName ?? 'Test Customer',
       contactPhone: input.contactPhone ?? '+252612345678',
       contactEmail: input.contactEmail,
       whatsappOptIn: input.whatsappOptIn ?? false,
-      paidAt: input.paidAt,
+      paidAt: input.paidAt ?? (paid ? new Date() : undefined),
       loyaltyDiscountUsdCents: input.loyaltyDiscountUsdCents ?? 0,
       loyaltyPointsRedeemed: input.loyaltyPointsRedeemed ?? 0,
       fulfilmentType: input.fulfilmentType ?? 'DELIVERY',
@@ -351,4 +359,24 @@ export async function createOrder(input: {
       ...(itemData.length > 0 ? { items: { create: itemData } } : {}),
     },
   });
+
+  if (input.paymentMethod) {
+    await db.payment.create({
+      data: {
+        orderId: order.id,
+        method: input.paymentMethod,
+        provider: providerNameForMethod(input.paymentMethod),
+        status: paid ? 'SUCCEEDED' : 'PENDING',
+        amountMinor: totalMinor,
+        currency,
+        amountUsdCents: total,
+        succeededAt: paid ? new Date() : null,
+      },
+    });
+  }
+  if (input.withShipment) {
+    await db.shipment.create({ data: { orderId: order.id, carrierName: 'Test Carrier' } });
+  }
+
+  return order;
 }

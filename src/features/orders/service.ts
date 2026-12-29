@@ -777,3 +777,130 @@ export async function getOrderByNumber(orderNumber: string) {
   });
 }
 export type OrderAggregate = NonNullable<Awaited<ReturnType<typeof getOrderByNumber>>>;
+
+/** 09-admin.md §2.7 / 04 §11: which free-text shipment statuses drive the order state machine. */
+export const SHIPMENT_EVENT_TO_ORDER_STATUS: Record<string, OrderStatus | null> = {
+  PICKED_UP: 'SHIPPED',
+  IN_TRANSIT: null,
+  OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+  DELIVERED: 'DELIVERED',
+  FAILED_ATTEMPT: 'SHIPPED', // back to the carrier (05-payments.md §1)
+};
+
+export async function addShipment(
+  input: {
+    orderId: string;
+    carrierName: string;
+    trackingNumber?: string | null;
+    trackingUrl?: string | null;
+  },
+  actorId: string,
+) {
+  const order = await db.order.findUnique({
+    where: { id: input.orderId },
+    select: { id: true, status: true },
+  });
+  if (!order) throw new AppError('ORDER_NOT_FOUND', 'Order not found', undefined, 404);
+  if (['CANCELLED', 'REFUNDED', 'DELIVERED'].includes(order.status)) {
+    throw new AppError('ORDER_INVALID_TRANSITION', `Cannot add a shipment to a ${order.status} order`);
+  }
+  const shipment = await db.shipment.create({
+    data: {
+      orderId: input.orderId,
+      carrierName: input.carrierName,
+      trackingNumber: input.trackingNumber ?? null,
+      trackingUrl: input.trackingUrl ?? null,
+    },
+  });
+  await db.shipmentEvent.create({
+    data: {
+      shipmentId: shipment.id,
+      status: 'PICKED_UP',
+      description: `Handed to ${input.carrierName}`,
+      actorId,
+    },
+  });
+  return shipment;
+}
+
+/**
+ * Records the event, then — when its mapped status differs from the order's current status and
+ * the actor is allowed to make that move — drives the order state machine via `transition()`,
+ * which already owns every side effect (shipment/order `deliveredAt`, notifications, etc.). A
+ * disallowed mapping is not an error: the event is still recorded and the order simply stays put.
+ */
+export async function addShipmentEvent(
+  input: { shipmentId: string; status: string; description?: string; location?: string; occurredAt?: string },
+  actor: Extract<Actor, { kind: 'staff' }>,
+) {
+  const shipment = await db.shipment.findUnique({
+    where: { id: input.shipmentId },
+    select: { id: true, orderId: true },
+  });
+  if (!shipment) throw new AppError('NOT_FOUND', 'Shipment not found', undefined, 404);
+
+  const occurredAt = input.occurredAt ? new Date(input.occurredAt) : new Date();
+  const event = await db.shipmentEvent.create({
+    data: {
+      shipmentId: shipment.id,
+      status: input.status,
+      description: input.description ?? null,
+      location: input.location ?? null,
+      occurredAt,
+      actorId: actor.userId,
+    },
+  });
+
+  const target = SHIPMENT_EVENT_TO_ORDER_STATUS[input.status] ?? null;
+  let orderTransitionedTo: OrderStatus | null = null;
+  if (target) {
+    const order = await db.order.findUniqueOrThrow({
+      where: { id: shipment.orderId },
+      select: { status: true, fulfilmentType: true, payments: { select: { method: true, status: true } } },
+    });
+    if (order.status !== target) {
+      const hasCodPayment = order.payments.some((p) => p.method === 'COD');
+      const check = canTransition(
+        { status: order.status, fulfilmentType: order.fulfilmentType, hasCodPayment },
+        target,
+        actor,
+      );
+      if (check.ok) {
+        await transition({
+          orderId: shipment.orderId,
+          to: target,
+          actor,
+          note: `Shipment event ${input.status}`,
+        });
+        orderTransitionedTo = target;
+      }
+    }
+  }
+  return { event, orderTransitionedTo };
+}
+
+export async function setSerials(input: { orderItemId: string; serialNumbers: string[] }) {
+  const item = await db.orderItem.findUnique({
+    where: { id: input.orderItemId },
+    select: { id: true, quantity: true, sku: true },
+  });
+  if (!item) throw new AppError('NOT_FOUND', 'Order item not found', undefined, 404);
+  if (input.serialNumbers.length !== item.quantity) {
+    throw new AppError(
+      'SERIALS_COUNT_MISMATCH',
+      `Expected ${item.quantity} serial number(s) for ${item.sku}, received ${input.serialNumbers.length}`,
+      { expected: item.quantity, received: input.serialNumbers.length },
+    );
+  }
+  return db.orderItem.update({ where: { id: item.id }, data: { serialNumbers: input.serialNumbers } });
+}
+
+export async function addInternalNote(orderId: string, note: string, actorId: string) {
+  const order = await db.order.findUnique({ where: { id: orderId }, select: { internalNotes: true } });
+  if (!order) throw new AppError('ORDER_NOT_FOUND', 'Order not found', undefined, 404);
+  const author = await db.user.findUnique({ where: { id: actorId }, select: { name: true, email: true } });
+  const stamp = `[${new Date().toISOString()}] ${author?.name ?? author?.email ?? 'staff'}: ${note}`;
+  const internalNotes = order.internalNotes ? `${order.internalNotes}\n${stamp}` : stamp;
+  await db.order.update({ where: { id: orderId }, data: { internalNotes } });
+  return { internalNotes };
+}
