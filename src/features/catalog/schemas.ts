@@ -195,3 +195,79 @@ export const moveCategorySchema = z.object({
   parentId: z.cuid2().nullable(),
   position: z.number().int().min(0).max(999),
 });
+
+export const upsertBrandSchema = z.object({
+  id: z.cuid2().optional(),
+  slug: slugField,
+  name: z.string().trim().min(1).max(80),
+  logoKey: z.string().trim().max(200).nullable(),
+  description: z.string().trim().max(2000).nullable(),
+  websiteUrl: z.url().max(200).nullable(),
+  isFeatured: z.boolean(),
+  isActive: z.boolean(),
+});
+export type UpsertBrandInput = z.infer<typeof upsertBrandSchema>;
+
+export const upsertAttributeSchema = z
+  .object({
+    id: z.cuid2().optional(),
+    key: z
+      .string()
+      .trim()
+      .max(40)
+      .regex(/^[a-z0-9_]+$/, 'Use lowercase letters, digits and underscores'),
+    type: z.enum(['TEXT', 'SELECT', 'MULTI', 'NUMBER', 'BOOLEAN']),
+    unit: z.string().trim().max(12).nullable(),
+    isFilterable: z.boolean(),
+    isComparable: z.boolean(),
+    position: z.number().int().min(0).max(999),
+    label: localeLabel,
+    options: z
+      .array(
+        z.object({
+          id: z.cuid2().optional(),
+          value: z
+            .string()
+            .trim()
+            .max(40)
+            .regex(/^[a-z0-9-]+$/),
+          position: z.number().int().min(0).max(999),
+          label: localeLabel,
+        }),
+      )
+      .max(100),
+  })
+  .superRefine((input, ctx) => {
+    const hasOptions = input.type === 'SELECT' || input.type === 'MULTI';
+    if (hasOptions && input.options.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'SELECT and MULTI attributes need at least one option',
+      });
+    }
+    if (!hasOptions && input.options.length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Only SELECT and MULTI attributes may have options',
+      });
+    }
+  });
+export type UpsertAttributeInput = z.infer<typeof upsertAttributeSchema>;
+
+export const upsertAttributeSetSchema = z.object({
+  id: z.cuid2().optional(),
+  name: z.string().trim().min(1).max(60),
+  items: z
+    .array(
+      z.object({
+        attributeId: z.cuid2(),
+        groupName: z.string().trim().min(1).max(40),
+        position: z.number().int().min(0).max(999),
+        isRequired: z.boolean(),
+      }),
+    )
+    .max(200),
+});
+export type UpsertAttributeSetInput = z.infer<typeof upsertAttributeSetSchema>;

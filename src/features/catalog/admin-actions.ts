@@ -9,6 +9,9 @@ import {
   bulkSetProductStatusSchema,
   moveCategorySchema,
   setProductStatusSchema,
+  upsertAttributeSchema,
+  upsertAttributeSetSchema,
+  upsertBrandSchema,
   upsertCategorySchema,
 } from './schemas';
 import {
@@ -16,6 +19,9 @@ import {
   archiveProduct,
   moveCategory,
   setProductStatus,
+  upsertAttribute,
+  upsertAttributeSet,
+  upsertBrand,
   upsertCategory,
 } from './service';
 import { revalidateProduct } from './revalidate';
@@ -106,5 +112,45 @@ export const adminMoveCategory = createAction({
     revalidateTag(`category:${input.categoryId}`);
     revalidateTag('catalog');
     return { rewritten };
+  },
+});
+
+export const adminUpsertBrand = createAction({
+  schema: upsertBrandSchema,
+  auth: 'manager',
+  audit: { entityType: 'Brand', action: 'UPDATE', entityId: (_input, out: { id: string }) => out.id },
+  handler: async (input, ctx) => {
+    const { before, after } = await upsertBrand(input);
+    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    ctx.audit.setAfter(serializeForAudit({ ...after }));
+    revalidateTag(`brand:${after.id}`);
+    revalidateTag('catalog');
+    return { id: after.id };
+  },
+});
+
+export const adminUpsertAttribute = createAction({
+  schema: upsertAttributeSchema,
+  auth: 'manager',
+  audit: { entityType: 'Attribute', action: 'UPDATE', entityId: (_input, out: { id: string }) => out.id },
+  handler: async (input, ctx) => {
+    const { before, after } = await upsertAttribute(input);
+    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    ctx.audit.setAfter(serializeForAudit({ ...after }));
+    revalidateTag('catalog');
+    return { id: after.id };
+  },
+});
+
+export const adminUpsertAttributeSet = createAction({
+  schema: upsertAttributeSetSchema,
+  auth: 'manager',
+  audit: { entityType: 'AttributeSet', action: 'UPDATE', entityId: (_input, out: { id: string }) => out.id },
+  handler: async (input, ctx) => {
+    const { before, after } = await upsertAttributeSet(input);
+    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    ctx.audit.setAfter(serializeForAudit({ ...after }));
+    revalidateTag('catalog');
+    return { id: after.id };
   },
 });

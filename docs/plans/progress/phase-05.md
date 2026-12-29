@@ -352,3 +352,40 @@ only other change from the plan's literal code.
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 117 files/583 tests; `pnpm
 test:int` 67 files/419 tests; `pnpm build` clean, `/admin/categories` a real compiled route.
+
+## Task 11 — Brands, attributes and attribute sets (D3) (HRN-145) — DONE
+
+Commit: `1bdc756`
+
+One real convention mismatch, same family as the slug/field-error shapes caught in earlier tasks:
+this file's own `localeLabel` schema (`{en: string, so: string}`, already used for `optionAxes`
+labels in `adminProductInputSchema`) is the established shape for a label-only translation pair in
+`catalog/schemas.ts` — not an array of `{locale, label}` rows with `.length(2)`, which is only used
+for `Product`/`Category` translations because those rows carry several other fields
+(description, metaTitle, …) beyond the label. `Attribute`/`AttributeOption` translations have only
+a `label` column each (confirmed from the Prisma schema), so `upsertAttributeSchema` uses
+`label: localeLabel` for both the attribute and its options, and `adminUpsertAttribute`
+upserts both locale rows directly from that object rather than looping an array. Rewrote the
+plan's own draft test to match (`label: { en: '...', so: '...' }` instead of
+`translations: [{locale:'en',...}, ...]`), and added one extra case the plan's draft didn't cover:
+a SELECT attribute submitted with zero options is rejected by the schema's `superRefine`.
+
+Everything else matched the plan closely: `upsertBrand`/`upsertAttribute`/`upsertAttributeSet`
+follow the same before/after-pair, audit-both-shapes pattern as every prior catalog service
+function; attribute-option delete-or-keep uses the same "block the delete if any product still
+references it" rule as the plan's draft, checked against `ProductAttributeValue.count`.
+`AttributeEditor`'s option rows needed a small drafting fix of my own: the plan's inline
+`id: undefined as unknown as string` placeholder for a brand-new option row was a type lie that
+tripped `no-unnecessary-condition` on the list's `key={o.id ?? i}` (the DTO's `options[].id` is
+non-optional, so TypeScript correctly saw `o.id` as always defined) — fixed by giving the editor
+its own `OptionDraft` type with a genuinely optional `id`, rather than reusing `AdminAttributeDTO`'s
+exact option shape, and dropping the placeholder.
+
+Design tokens: the usual swap (`bg-surface`/`bg-surface-2` → `bg-card`/`bg-soft` + dark pair,
+`border-line` → `border-hairline` + dark pair, bare `text-ink-2`/`text-ink-3` → with
+`dark:text-on-dark-2`/`dark:text-on-dark-3`). Nav entries for `/admin/brands` and
+`/admin/attributes` already existed from Task 2's `nav.ts`, so no nav changes were needed here.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 117 files/583 tests; `pnpm
+test:int` 68 files/423 tests; `pnpm build` clean, `/admin/brands`, `/admin/brands/[id]` and
+`/admin/attributes` all compiling as real routes.
