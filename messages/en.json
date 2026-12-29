@@ -813,5 +813,37 @@
     "none": "No questions answered yet.",
     "answeredBy": "Hurbad Hardware",
     "signInToAsk": "<link>Sign in</link> to ask a question."
+  },
+  "assistant": {
+    "title": "AI shopping assistant",
+    "tagline": "Ask about products, prices, delivery or warranty. Answers come from our live catalog.",
+    "openLabel": "AI assistant",
+    "askAboutProduct": "Ask AI about this product",
+    "inputLabel": "Message the assistant",
+    "placeholder": "e.g. Best phone under $300 with 5G",
+    "send": "Send",
+    "stop": "Stop",
+    "newChat": "New chat",
+    "thinking": "Looking in the catalog…",
+    "youLabel": "You",
+    "assistantLabel": "Assistant",
+    "suggestedTitle": "Try one of these",
+    "suggested": {
+      "budgetPhone": "Best phone under $300 with 5G",
+      "editingLaptop": "Laptop for video editing under $1500 with 32GB RAM",
+      "delivery": "How much is delivery to Mogadishu?",
+      "warranty": "Which routers have an official warranty?"
+    },
+    "suggestedProduct": {
+      "inStock": "Is this in stock right now?",
+      "specs": "What are the key specifications?",
+      "warranty": "What warranty does it come with?",
+      "delivery": "How long does delivery take to my city?"
+    },
+    "errors": {
+      "RATE_LIMITED": "You have reached today's assistant limit. Please try again tomorrow or chat with us on WhatsApp.",
+      "INTERNAL": "The assistant is unavailable right now. Please try again, or chat with us on WhatsApp."
+    },
+    "disclaimer": "Prices and stock come from our catalog and can change. Confirm at checkout."
   }
 }
