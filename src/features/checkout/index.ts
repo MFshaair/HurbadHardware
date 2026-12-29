@@ -1,5 +1,6 @@
 export {
   getCheckoutState,
+  listDeliveryZones,
   loadOrCreateSession,
   placeOrder,
   saveContact,

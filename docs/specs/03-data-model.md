@@ -92,7 +92,7 @@ Seed is idempotent (upsert by slug/code/key). It creates:
 - Category tree (3 levels) — Smartphones; Laptops (Business, Gaming, Ultrabooks); Tablets; Networking (Routers, Switches, Access Points, Cables); CCTV (Cameras, NVR/DVR, Kits); Printers (Inkjet, Laser, Ink & Toner); Accessories (Chargers, Cases, Audio, Storage); Components (CPU, GPU, RAM, Storage, Power Supplies, Motherboards).
 - Attributes and attribute sets per top-level category (defined in `08-search-catalog.md` §3).
 - Brands: Apple, Samsung, Xiaomi, Tecno, Infinix, HP, Dell, Lenovo, ASUS, Acer, MikroTik, TP-Link, Ubiquiti, Cisco, Hikvision, Dahua, Canon, Epson, Brother, Intel, AMD, NVIDIA, Kingston, Western Digital, Seagate, Anker, JBL.
-- 40 demo products across categories with variants, images (placeholder keys under `seed/`), attribute values, English and Somali translations, stock in MGQ and NBO.
+- 41 demo products across categories with variants, images (placeholder keys under `seed/`), attribute values, English and Somali translations, stock in MGQ and NBO. Phase 6 added `tecno-spark-30-5g` (an ACTIVE smartphone, `network` includes `5g`, default variant priced 24900 USD cents) so the AI assistant's fake-LLM search journey has a real "under $300 with 5G" match.
 - Users: `admin@hurbad.local` (ADMIN), `staff@hurbad.local` (STAFF), demo customer with phone `+252612345678`.
 - `ContentPage` × 4: privacy, terms, warranty, shipping.
 - `Setting` rows: `store.name`, `store.supportWhatsapp`, `store.supportEmail`, `loyalty.earnPointsPerUsd=1`, `loyalty.redeemPointsPerUsd=100`, `loyalty.maxRedeemBps=5000`, `cart.reservationMinutes=15`, `cart.abandonHours=4`, `stock.lowThresholdDefault=3`.

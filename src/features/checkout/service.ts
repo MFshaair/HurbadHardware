@@ -92,6 +92,15 @@ function cartSubtotalAfterCouponUsdCents(cart: {
   return subtotal - discount;
 }
 
+/** Phase 6: the AI assistant's get_delivery_info tool needs this standalone (no cart/session). */
+export async function listDeliveryZones(country: CountryCode, locale: Locale = 'en'): Promise<ZoneDTO[]> {
+  const zones = await db.deliveryZone.findMany({
+    where: { country, isActive: true },
+    orderBy: { city: 'asc' },
+  });
+  return zones.map((z) => toZoneDTO(z, locale));
+}
+
 /** 04 §6 getCheckoutState. Pure read: the only write is creating the session row on first entry. */
 export async function getCheckoutState(ctx: CheckoutContext): Promise<CheckoutStateDTO> {
   const cart = await loadCartAggregate({ userId: ctx.userId, cartToken: ctx.cartToken });

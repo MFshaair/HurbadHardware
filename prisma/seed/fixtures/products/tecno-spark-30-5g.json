@@ -1,0 +1,71 @@
+{
+  "slug": "tecno-spark-30-5g",
+  "sku": "TEC-SPK30-5G",
+  "name": "Tecno Spark 30 5G",
+  "brand": "tecno",
+  "category": "smartphones",
+  "status": "ACTIVE",
+  "warrantyMonths": 12,
+  "hasOfficialWarranty": true,
+  "isFeatured": false,
+  "keywords": "tecno spark 30 5g android budget",
+  "publishedDaysAgo": 20,
+  "translations": {
+    "en": {
+      "name": "Tecno Spark 30 5G",
+      "shortDescription": "Affordable 6.6\" 5G phone with a 108 MP camera.",
+      "description": "## Tecno Spark 30 5G\n\nAn affordable 5G phone with a 6.6-inch display and a 108 MP main camera.\n\n- 8 GB RAM, 256 GB storage\n- 5000 mAh battery with 18 W charging\n- Dual SIM\n\nOne year warranty through our local service partner."
+    },
+    "so": {
+      "name": "Tecno Spark 30 5G",
+      "shortDescription": "Taleefan 5G ah oo qiimo jaban leh, shaashad 6.6\" ah iyo kaamiro 108 MP ah.",
+      "description": "## Tecno Spark 30 5G\n\nTaleefan 5G ah oo qiimo jaban leh, shaashad 6.6 inch ah iyo kaamiro weyn oo 108 MP ah.\n\n- 8 GB RAM, kayd 256 GB\n- Baytari 5000 mAh oo leh chaajin 18 W ah\n- Laba SIM\n\nDammaanad hal sano ah oo lagu maamulo iskaashatadeena maxalliga ah."
+    }
+  },
+  "attributes": {
+    "os": "android",
+    "chipset": "MediaTek Dimensity 6300",
+    "ram": "8gb",
+    "storage": "256gb",
+    "screen_size": 6.6,
+    "display_type": "lcd",
+    "refresh_rate": "120hz",
+    "main_camera_mp": 108,
+    "battery_mah": 5000,
+    "charging_w": 18,
+    "network": ["4g", "5g"],
+    "dual_sim": true,
+    "nfc": false,
+    "water_resistance": "none"
+  },
+  "media": [
+    {
+      "key": "seed/products/tecno-spark-30-5g/0.webp",
+      "alt": "tecno spark 30 5g",
+      "width": 1200,
+      "height": 1200,
+      "position": 0
+    }
+  ],
+  "variants": [
+    {
+      "sku": "TEC-SPK30-5G-256-BLK",
+      "options": [
+        {
+          "key": "color",
+          "value": "black",
+          "labelEn": "Black",
+          "labelSo": "Madow"
+        }
+      ],
+      "priceUsdCents": 24900,
+      "compareAtUsdCents": null,
+      "isDefault": true,
+      "position": 0,
+      "stock": {
+        "MGQ": 12,
+        "NBO": 8
+      }
+    }
+  ]
+}
