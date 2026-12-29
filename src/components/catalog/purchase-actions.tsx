@@ -2,6 +2,7 @@
 
 import { MessageCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { AskAiButton } from '@/components/assistant/ask-ai-button';
 import { CompareButton } from '@/components/compare/compare-button';
 import { AddToCartButton } from '@/components/cart/add-to-cart-button';
 import { WishlistButton } from '@/components/wishlist/wishlist-button';
@@ -30,6 +31,7 @@ export function PurchaseActions({
   variantId,
   quantity,
   availability,
+  productSlug,
   productName,
   variantLabel,
   categoryPath,
@@ -63,6 +65,7 @@ export function PurchaseActions({
           </a>
         </Button>
       )}
+      <AskAiButton productSlug={productSlug} />
     </div>
   );
 }
