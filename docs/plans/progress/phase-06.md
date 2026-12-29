@@ -79,3 +79,28 @@ that touches it — see each task's own section for the specific adaptation.
 - Minor cleanup in `fake-llm.ts`: renamed the inner `input` local (shadowing the outer `ChatInput`
   parameter of the same name) to `toolInput`.
 - Full gate green: typecheck, lint, 560 unit tests, 412 integration tests, i18n:check, build.
+
+## Task 3 — Assistant tools — DONE
+
+`src/features/assistant/tools.ts`, `tests/unit/features/assistant/tools.test.ts`.
+
+- Real DTO shapes are close to the plan's assumptions but strict mode caught several test-fixture
+  gaps the plan's own loosely-typed example glossed over: `CompareDTO` needs `categoryName`,
+  `CompareRowDTO` needs `unit: string | null`, `ListingDTO.pageSize` is the literal type `24` (an
+  inline mock without an explicit `Promise<ListingDTO>` return-type annotation doesn't get that
+  literal narrowed), and `getProductBySlug`'s mocks must return a full `ProductDetailDTO`, not a
+  bare `ProductCardDTO` — added a shared `detail()` fixture helper (mirroring the existing `card()`
+  one) and used it everywhere a full detail object was needed instead of ad hoc partial objects.
+- `ctx.currency === 'USD' ? 'USD' : ctx.currency` in the plan's own `listProducts` call is a
+  no-op ternary (both branches are literally `ctx.currency`) — simplified to plain `ctx.currency`.
+- `listProducts`'s real signature takes an optional 4th `country` argument; the plan's own test
+  asserts a 3-argument call (`toHaveBeenCalledWith` checks arity), so left it at the SO default
+  rather than pass `ctx.country` — the assistant's catalog search is therefore warehouse-scoped to
+  Somalia regardless of the customer's actual country for now, matching the plan's own specified
+  test exactly rather than silently diverging; worth a note for Phase 7 or a later revisit if a
+  customer in another country ever notices unavailable-elsewhere stock in assistant results.
+- One `as ProductDetailDTO` in the plan's own literal code (after an already-checked
+  non-null invariant) replaced with a `.filter((d): d is ProductDetailDTO => d !== null)` type
+  guard instead, per this repo's no-unnecessary-assertion standard.
+- All 11 tests pass. Full gate green: typecheck, lint, 571 unit tests, 415 integration tests,
+  i18n:check, build.
