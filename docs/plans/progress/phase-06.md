@@ -154,3 +154,46 @@ build.
   return-type annotation do the checking.
 - All 8 tests pass on the first implementation attempt (after the fixture/lint adaptations above).
   Full gate green: typecheck, lint, 596 unit tests, 426 integration tests, i18n:check, build.
+
+## Task 7 — SSE encoder and `POST /api/ai/chat` — DONE
+
+`src/lib/sse.ts` (`formatSse`), `src/app/api/ai/chat/route.ts`,
+`tests/unit/lib/sse.test.ts`, `tests/integration/assistant/chat-route.test.ts`.
+
+- The plan's own literal test calls the exported `POST` directly with a raw `Request` (no real
+  Next.js App Router request scope). `next/headers`' `cookies()`/`headers()` throw
+  ("`cookies` was called outside a request scope") when called that way, so this route could
+  **not** use `resolveRequestContext()` despite that being this codebase's established convention
+  for every RSC page and most actions — confirmed by first trying it, watching all 4
+  cookie-dependent tests fail with exactly that error, then checking the one other existing route
+  handler integration test (`tests/integration/orders/invoice.test.ts`) and finding it mocks
+  `@/lib/action-context` wholesale for the same reason. That mock-everything approach doesn't fit
+  here (this route's test needs a *different*, request-derived session key per call — guest cart
+  token vs. signed-in user id — which a single static mocked context object can't express), so
+  the route keeps the plan's own original design: a local `readCookie(req, name)` reading
+  straight off the `Request` object, plus a direct `auth()` call, exactly as the plan's literal
+  code had it. Reused this codebase's own `COOKIES` constants and `normaliseCountry`/
+  `isCurrencyCode`/`isLocale` helpers from `@/lib/geo` instead of the plan's own separately
+  listed `CountryCode[]`/`CurrencyCode[]` literals, since those already exist and are the
+  project's single source of truth for valid country/currency values.
+- `tests/fixtures/factories.ts`'s real `createProduct()` has no top-level `priceUsdCents`/`stock`
+  params — those belong to `VariantSpec` entries inside a `variants` array. The plan's own literal
+  test called `createProduct({ ..., priceUsdCents: 24900, stock: 12 })` directly; adapted to
+  `createProduct({ ..., variants: [{ priceUsdCents: 24900, stock: 12 }] })`.
+- `logger.error({ err }, 'ai chat stream failed')` (the plan's literal call) doesn't match the
+  real message-first `Logger.error(msg, fields?)` signature (same finding as Task 6) — swapped to
+  `logger.error('ai chat stream failed', { err })`.
+- `parsed.error.flatten().fieldErrors` (the plan's literal call) is forbidden here:
+  `@typescript-eslint/no-deprecated` flags `ZodError#flatten()` under this repo's installed Zod 4.
+  No exported replacement exists in this codebase (`src/lib/action.ts` has an equivalent private
+  `fieldErrorsOf(err: z.ZodError)` helper, not exported), so added an identical small local
+  `fieldErrorsOf` in the route rather than exporting/reshuffling `action.ts`.
+- `sessionKey = userId ?? cartToken` is always truthy here because every request carries a
+  `hh_cart` cookie by the time it reaches this route (set by middleware per `02-architecture.md
+  §10`/Task 20's own plan); kept the plan's defensive `if (!sessionKey) return badRequest(...)`
+  guard anyway since the test for a missing-cookie request would otherwise have no defined
+  behaviour, and it costs nothing.
+- All 2 unit + 6 integration tests pass on the first implementation attempt (after the adaptations
+  above). Full gate green: typecheck, lint, 598 unit tests, 432 integration tests, i18n:check
+  (708 keys, unchanged — no new UI strings this task), build (`/api/ai/chat` compiles as a
+  dynamic route alongside every other Phase 0–6-so-far and Phase 5-so-far route).
