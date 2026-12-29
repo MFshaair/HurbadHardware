@@ -349,4 +349,142 @@ export async function listAdminCategories(): Promise<AdminCategoryNode[]> {
   return roots;
 }
 
+export interface AdminBrandRowDTO {
+  id: string;
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  isFeatured: boolean;
+  isActive: boolean;
+  productCount: number;
+}
+
+export async function listAdminBrands(p: {
+  q?: string;
+  page: number;
+}): Promise<{ items: AdminBrandRowDTO[]; total: number }> {
+  const where = p.q ? { name: { contains: p.q, mode: 'insensitive' as const } } : {};
+  const [rows, total] = await Promise.all([
+    db.brand.findMany({
+      where,
+      orderBy: { name: 'asc' },
+      ...skipTake(p.page),
+      include: { _count: { select: { products: true } } },
+    }),
+    db.brand.count({ where }),
+  ]);
+  const storage = getStorage();
+  return {
+    items: rows.map((b) => ({
+      id: b.id,
+      slug: b.slug,
+      name: b.name,
+      logoUrl: b.logoKey ? storage.publicUrl(b.logoKey) : null,
+      isFeatured: b.isFeatured,
+      isActive: b.isActive,
+      productCount: b._count.products,
+    })),
+    total,
+  };
+}
+
+export async function getAdminBrand(id: string) {
+  const b = await db.brand.findUnique({ where: { id } });
+  if (!b) return null;
+  return {
+    id: b.id,
+    slug: b.slug,
+    name: b.name,
+    logoKey: b.logoKey,
+    logoUrl: b.logoKey ? getStorage().publicUrl(b.logoKey) : null,
+    description: b.description,
+    websiteUrl: b.websiteUrl,
+    isFeatured: b.isFeatured,
+    isActive: b.isActive,
+  };
+}
+
+export interface AdminAttributeDTO {
+  id: string;
+  key: string;
+  type: 'TEXT' | 'SELECT' | 'MULTI' | 'NUMBER' | 'BOOLEAN';
+  unit: string | null;
+  isFilterable: boolean;
+  isComparable: boolean;
+  position: number;
+  label: { en: string; so: string };
+  options: { id: string; value: string; position: number; label: { en: string; so: string } }[];
+}
+
+function pairToLabel(rows: { locale: 'en' | 'so'; label: string }[]): { en: string; so: string } {
+  return {
+    en: rows.find((r) => r.locale === 'en')?.label ?? '',
+    so: rows.find((r) => r.locale === 'so')?.label ?? '',
+  };
+}
+
+export async function listAdminAttributes(): Promise<AdminAttributeDTO[]> {
+  const rows = await db.attribute.findMany({
+    orderBy: [{ position: 'asc' }, { key: 'asc' }],
+    include: {
+      translations: true,
+      options: { orderBy: { position: 'asc' }, include: { translations: true } },
+    },
+  });
+  return rows.map((a) => ({
+    id: a.id,
+    key: a.key,
+    type: a.type,
+    unit: a.unit,
+    isFilterable: a.isFilterable,
+    isComparable: a.isComparable,
+    position: a.position,
+    label: pairToLabel(a.translations),
+    options: a.options.map((o) => ({
+      id: o.id,
+      value: o.value,
+      position: o.position,
+      label: pairToLabel(o.translations),
+    })),
+  }));
+}
+
+export interface AdminAttributeSetDTO {
+  id: string;
+  name: string;
+  items: {
+    attributeId: string;
+    attributeKey: string;
+    groupName: string;
+    position: number;
+    isRequired: boolean;
+  }[];
+  categoryCount: number;
+}
+
+export async function listAdminAttributeSets(): Promise<AdminAttributeSetDTO[]> {
+  const rows = await db.attributeSet.findMany({
+    orderBy: { name: 'asc' },
+    include: {
+      attributes: {
+        orderBy: [{ groupName: 'asc' }, { position: 'asc' }],
+        include: { attribute: { select: { key: true } } },
+      },
+      _count: { select: { categories: true } },
+    },
+  });
+  return rows.map((s) => ({
+    id: s.id,
+    name: s.name,
+    categoryCount: s._count.categories,
+    items: s.attributes.map((i) => ({
+      attributeId: i.attributeId,
+      attributeKey: i.attribute.key,
+      groupName: i.groupName,
+      position: i.position,
+      isRequired: i.isRequired,
+    })),
+  }));
+}
+
 export { PAGE_SIZE };

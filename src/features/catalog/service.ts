@@ -2,7 +2,13 @@ import { Prisma, type Category, type ProductStatus } from '@prisma/client';
 import { db } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { buildOptionsKey } from './mappers';
-import type { AdminProductInput, UpsertCategoryInput } from './schemas';
+import type {
+  AdminProductInput,
+  UpsertAttributeInput,
+  UpsertAttributeSetInput,
+  UpsertBrandInput,
+  UpsertCategoryInput,
+} from './schemas';
 
 /** Required attributes of the category's attribute set must be present before a product may be ACTIVE (09 §2.2 tab 5). */
 async function assertRequiredAttributes(
@@ -363,5 +369,125 @@ export async function moveCategory(input: {
       after: { parentId: updated.parentId, path: updated.path, position: updated.position },
       rewritten,
     };
+  });
+}
+
+export async function upsertBrand(input: UpsertBrandInput) {
+  const before = input.id ? await db.brand.findUnique({ where: { id: input.id } }) : null;
+  if (input.id && !before) throw new AppError('NOT_FOUND', 'Brand not found', undefined, 404);
+  const data = {
+    slug: input.slug,
+    name: input.name,
+    logoKey: input.logoKey,
+    description: input.description,
+    websiteUrl: input.websiteUrl,
+    isFeatured: input.isFeatured,
+    isActive: input.isActive,
+  };
+  const after = before
+    ? await db.brand.update({ where: { id: before.id }, data })
+    : await db.brand.create({ data });
+  return { before, after };
+}
+
+export async function upsertAttribute(input: UpsertAttributeInput) {
+  return db.$transaction(async (tx) => {
+    const before = input.id
+      ? await tx.attribute.findUnique({
+          where: { id: input.id },
+          include: { translations: true, options: { include: { translations: true } } },
+        })
+      : null;
+    if (input.id && !before) throw new AppError('NOT_FOUND', 'Attribute not found', undefined, 404);
+
+    const data = {
+      key: input.key,
+      type: input.type,
+      unit: input.unit,
+      isFilterable: input.isFilterable,
+      isComparable: input.isComparable,
+      position: input.position,
+    };
+    const attribute = before
+      ? await tx.attribute.update({ where: { id: before.id }, data })
+      : await tx.attribute.create({ data });
+
+    for (const locale of ['en', 'so'] as const) {
+      await tx.attributeTranslation.upsert({
+        where: { attributeId_locale: { attributeId: attribute.id, locale } },
+        create: { attributeId: attribute.id, locale, label: input.label[locale] },
+        update: { label: input.label[locale] },
+      });
+    }
+
+    const keptOptionIds: string[] = [];
+    for (const o of input.options) {
+      const option = o.id
+        ? await tx.attributeOption.update({
+            where: { id: o.id },
+            data: { value: o.value, position: o.position },
+          })
+        : await tx.attributeOption.create({
+            data: { attributeId: attribute.id, value: o.value, position: o.position },
+          });
+      keptOptionIds.push(option.id);
+      for (const locale of ['en', 'so'] as const) {
+        await tx.attributeOptionTranslation.upsert({
+          where: { optionId_locale: { optionId: option.id, locale } },
+          create: { optionId: option.id, locale, label: o.label[locale] },
+          update: { label: o.label[locale] },
+        });
+      }
+    }
+    // Options removed in the editor are only deleted when no product uses them.
+    for (const o of (before?.options ?? []).filter((x) => !keptOptionIds.includes(x.id))) {
+      const used = await tx.productAttributeValue.count({ where: { optionId: o.id } });
+      if (used > 0) {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          `Option "${o.value}" is used by ${used} product(s) and cannot be removed`,
+          {
+            fieldErrors: { options: [`"${o.value}" is in use`] },
+          },
+        );
+      }
+      await tx.attributeOption.delete({ where: { id: o.id } });
+    }
+
+    const after = await tx.attribute.findUniqueOrThrow({
+      where: { id: attribute.id },
+      include: { translations: true, options: { include: { translations: true } } },
+    });
+    return { before, after };
+  });
+}
+
+export async function upsertAttributeSet(input: UpsertAttributeSetInput) {
+  return db.$transaction(async (tx) => {
+    const before = input.id
+      ? await tx.attributeSet.findUnique({ where: { id: input.id }, include: { attributes: true } })
+      : null;
+    if (input.id && !before) throw new AppError('NOT_FOUND', 'Attribute set not found', undefined, 404);
+
+    const set = before
+      ? await tx.attributeSet.update({ where: { id: before.id }, data: { name: input.name } })
+      : await tx.attributeSet.create({ data: { name: input.name } });
+    await tx.attributeSetItem.deleteMany({ where: { attributeSetId: set.id } });
+    for (const item of input.items) {
+      await tx.attributeSetItem.create({
+        data: {
+          attributeSetId: set.id,
+          attributeId: item.attributeId,
+          groupName: item.groupName,
+          position: item.position,
+          isRequired: item.isRequired,
+        },
+      });
+    }
+    const after = await tx.attributeSet.findUniqueOrThrow({
+      where: { id: set.id },
+      include: { attributes: true },
+    });
+    return { before, after };
   });
 }
