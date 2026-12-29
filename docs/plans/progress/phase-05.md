@@ -389,3 +389,44 @@ Design tokens: the usual swap (`bg-surface`/`bg-surface-2` → `bg-card`/`bg-sof
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 117 files/583 tests; `pnpm
 test:int` 68 files/423 tests; `pnpm build` clean, `/admin/brands`, `/admin/brands/[id]` and
 `/admin/attributes` all compiling as real routes.
+
+## Task 12 — Inventory: `adjustStock`, `transferStock`, `setLowStockThreshold`, ledger and CSV (D4, O2) (HRN-146) — DONE
+
+Commit: `7db8f2a`
+
+One real gap the plan's draft didn't account for: the `inventory/restocked` Inngest event already
+existed from an earlier phase (for the F6 back-in-stock journey), and its real Zod-validated
+payload schema (`src/lib/inngest/events.ts`) requires `warehouseId` and `available` alongside
+`variantId` — the plan's draft `inngest.send({ name: 'inventory/restocked', data: { variantId } })`
+only sent the one field, which fails `pnpm typecheck` immediately against the real
+`EventSchemas`-derived type. Fixed by sending `{ variantId, warehouseId, available }` in both
+`adjustStock` (uses the already-computed `after.available`) and `transferStock` (re-reads
+`getAvailable` for the destination warehouse once the transaction has committed, since the
+transfer doesn't otherwise carry an "after" value for the destination outside its own scope). The
+consumer (`stockBackInStockHandler`) only reads `variantId`, so this is additive, not a behavior
+change.
+
+Everything else matched the plan closely: `toCsv` (RFC 4180, CRLF, UTF-8 BOM) exactly as drafted
+(only change: dropped a redundant `value === undefined` branch inside `escape`, since the
+function's own parameter type is `string | number | null` and every caller already normalizes
+through `?? null` first — `no-unnecessary-condition` caught the dead branch). `adjustStock` /
+`transferStock` / `setLowStockThreshold` match the schema's real `InventoryLevel` /
+`StockReservation` (not `InventoryReservation` — confirmed from the Prisma schema) /
+`StockMovement` models exactly as the plan assumed. The plan's own draft test needed the same
+`createProduct({ stock: N })` → `createProduct({ variants: [{ priceUsdCents, stock: N }] })` fix as
+Task 8 (no top-level `stock` field on the factory), plus one additional fix of my own: the
+transfer-stock test's `db.warehouse.findMany({ take: 2, orderBy: { code: 'asc' } })` would have
+picked `ADD`/`JIB` alphabetically — neither of which is where `createProduct`'s default variant
+actually places its stock (always warehouse `MGQ` unless `warehouseCode` is given) — fixed by
+fetching `MGQ` (source) and `NBO` (destination) explicitly by code. Also fixed the movements-sorted-
+by-type assertion order (`TRANSFER_IN` sorts before `TRANSFER_OUT` alphabetically, not after, as
+the plan's draft asserted).
+
+Design tokens: same swap as every prior task. `getAdminSession()` (not `requireRole`) is used for
+both inventory pages, matching the real convention already set by `/admin/products` for a
+STAFF-level (not MANAGER-gated) screen. Nav entries for `/admin/inventory` already existed from
+Task 2.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 120 files/597 tests; `pnpm
+test:int` 70 files/434 tests; `pnpm build` clean, `/admin/inventory` and
+`/admin/inventory/movements` both compiling as real routes.
