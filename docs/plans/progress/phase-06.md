@@ -57,3 +57,25 @@ that touches it — see each task's own section for the specific adaptation.
   own documentation, not just one).
 - Full gate green: typecheck, lint, 554 unit tests, 407 integration tests, i18n:check (708 keys),
   build.
+
+## Task 2 — Assistant ports, Anthropic client and fake LLM — DONE
+
+`src/features/assistant/{ports,providers/anthropic}.ts`, `tests/fakes/fake-llm.ts`, modified
+`src/lib/providers.ts` (`getLlmClient()`/`__resetLlmClient()`).
+
+- `src/lib/providers.ts` already uses plain static top-level imports for every other fake
+  (`FakeStorage`, `getFakeChannel`, `FakeRateSource`), never `require`/dynamic `import()` — the
+  plan's own Step 3 note explicitly says to follow whichever pattern is real; used a plain static
+  `import { FakeLlmClient } from '@tests/fakes/fake-llm'` instead of its literal `require`-based
+  snippet.
+- **Real `@anthropic-ai/sdk@0.110.0`'s `ToolUseBlock` requires a `caller: DirectCaller |
+  ServerToolCaller | ...` field** the plan's code never sets (written against an older SDK
+  version) — added `caller: { type: 'direct' }` everywhere a `ToolUseBlock` is constructed
+  (`tests/fakes/fake-llm.ts`, the anthropic-client test's own fixture).
+- **Found a real test-isolation bug in the plan's own literal test code**: `anthropic-client.test
+  .ts`'s `streamMock` is a module-scope `vi.fn()` never cleared between the file's two tests, so
+  the second test's `streamMock.mock.calls[0]` silently read the *first* test's call args instead
+  of its own — added a `beforeEach(() => streamMock.mockClear())`.
+- Minor cleanup in `fake-llm.ts`: renamed the inner `input` local (shadowing the outer `ChatInput`
+  parameter of the same name) to `toolInput`.
+- Full gate green: typecheck, lint, 560 unit tests, 412 integration tests, i18n:check, build.
