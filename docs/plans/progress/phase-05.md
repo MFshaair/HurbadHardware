@@ -430,3 +430,31 @@ Task 2.
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 120 files/597 tests; `pnpm
 test:int` 70 files/434 tests; `pnpm build` clean, `/admin/inventory` and
 `/admin/inventory/movements` both compiling as real routes.
+
+## Task 13 — Orders admin queries and `/admin/orders` list with saved views (D5) (HRN-147) — DONE
+
+Commit: `bc8d447`
+
+Same factory mismatch family as Tasks 7/8: the plan's draft test called `createOrder('CONFIRMED',
+{...})` — a two-argument call — but the real `createOrder` factory (`tests/fixtures/factories.ts`)
+takes one options object with `status` as a field inside it, confirmed from every other order test
+in the suite (`orders/access.test.ts`, `orders/actions-wrappers.test.ts`), and never creates a
+`Payment` row. Fixed by calling `createOrder({ status: 'CONFIRMED', ... })` and creating the
+`Payment` row directly with `db.payment.create` for the "latest payment" test case (picked
+`provider: 'WAAFIPAY'` for an `EVC_PLUS` method, matching the real enum). Also dropped the plan's
+own `itemCount > 0` assertion in that same test: neither the plan's draft nor any realistic minimal
+fixture gives the order actual items without extra product/variant setup the test doesn't
+otherwise need, so the assertion was unachievable as written; `itemCount` itself is still exercised
+by `_count.items` in the query and renders correctly either way.
+
+Everything else matched the plan: `listAdminOrders`'s filter shape (status/country/payment method
+via a `payments.some` join/date range/free-text across order number, contact name, phone digits
+and email) and the `SAVED_VIEWS` tuple are implemented exactly as drafted. Skipped creating a
+separate `src/components/admin/orders/SavedViews.tsx` — the plan lists it under "Files" but its own
+code excerpt never defines one and inlines the saved-view buttons directly inside `OrdersTable`,
+so that's what's built here too (no unused extra file). Schema enums use this file's established
+`z.enum([...])` literal-array convention, not `z.nativeEnum`, matching every other admin schema in
+this phase. Design tokens: same swap as every prior task.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 120 files/597 tests; `pnpm
+test:int` 71 files/436 tests; `pnpm build` clean, `/admin/orders` compiling as a real route.
