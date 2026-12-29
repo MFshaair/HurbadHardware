@@ -166,3 +166,32 @@ export const bulkSetProductStatusSchema = z.object({
   productIds: z.array(z.cuid2()).min(1).max(100),
   status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']),
 });
+
+export const upsertCategorySchema = z.object({
+  id: z.cuid2().optional(),
+  slug: slugField,
+  parentId: z.cuid2().nullable(),
+  position: z.number().int().min(0).max(999),
+  imageKey: z.string().trim().max(200).nullable(),
+  iconName: z.string().trim().max(40).nullable(),
+  isActive: z.boolean(),
+  attributeSetId: z.cuid2().nullable(),
+  translations: z
+    .array(
+      z.object({
+        locale: z.enum(['en', 'so']),
+        name: z.string().trim().min(1).max(80),
+        description: z.string().trim().max(2000).optional(),
+        metaTitle: z.string().trim().max(70).optional(),
+        metaDescription: z.string().trim().max(160).optional(),
+      }),
+    )
+    .length(2),
+});
+export type UpsertCategoryInput = z.infer<typeof upsertCategorySchema>;
+
+export const moveCategorySchema = z.object({
+  categoryId: z.cuid2(),
+  parentId: z.cuid2().nullable(),
+  position: z.number().int().min(0).max(999),
+});

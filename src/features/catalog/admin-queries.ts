@@ -299,4 +299,54 @@ export async function listAttributeSets(): Promise<{ id: string; name: string }[
   return db.attributeSet.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } });
 }
 
+export interface AdminCategoryNode {
+  id: string;
+  slug: string;
+  path: string;
+  depth: number;
+  position: number;
+  parentId: string | null;
+  nameEn: string;
+  nameSo: string;
+  isActive: boolean;
+  attributeSetId: string | null;
+  iconName: string | null;
+  imageKey: string | null;
+  productCount: number;
+  children: AdminCategoryNode[];
+}
+
+export async function listAdminCategories(): Promise<AdminCategoryNode[]> {
+  const rows = await db.category.findMany({
+    orderBy: [{ depth: 'asc' }, { position: 'asc' }, { path: 'asc' }],
+    include: { translations: true, _count: { select: { products: true } } },
+  });
+  const byId = new Map<string, AdminCategoryNode>();
+  for (const r of rows) {
+    byId.set(r.id, {
+      id: r.id,
+      slug: r.slug,
+      path: r.path,
+      depth: r.depth,
+      position: r.position,
+      parentId: r.parentId,
+      nameEn: r.translations.find((t) => t.locale === 'en')?.name ?? r.slug,
+      nameSo: r.translations.find((t) => t.locale === 'so')?.name ?? r.slug,
+      isActive: r.isActive,
+      attributeSetId: r.attributeSetId,
+      iconName: r.iconName,
+      imageKey: r.imageKey,
+      productCount: r._count.products,
+      children: [],
+    });
+  }
+  const roots: AdminCategoryNode[] = [];
+  for (const node of byId.values()) {
+    const parent = node.parentId ? byId.get(node.parentId) : undefined;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
 export { PAGE_SIZE };

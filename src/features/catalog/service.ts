@@ -1,8 +1,8 @@
-import { Prisma, type ProductStatus } from '@prisma/client';
+import { Prisma, type Category, type ProductStatus } from '@prisma/client';
 import { db } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { buildOptionsKey } from './mappers';
-import type { AdminProductInput } from './schemas';
+import type { AdminProductInput, UpsertCategoryInput } from './schemas';
 
 /** Required attributes of the category's attribute set must be present before a product may be ACTIVE (09 §2.2 tab 5). */
 async function assertRequiredAttributes(
@@ -203,9 +203,7 @@ export async function setProductStatus(
   return { before, after };
 }
 
-export async function archiveProduct(
-  productId: string,
-): Promise<{
+export async function archiveProduct(productId: string): Promise<{
   before: NonNullable<Awaited<ReturnType<typeof db.product.findUnique>>>;
   after: Awaited<ReturnType<typeof db.product.update>>;
 }> {
@@ -216,4 +214,154 @@ export async function archiveProduct(
     data: { status: 'ARCHIVED', deletedAt: new Date() },
   });
   return { before, after };
+}
+
+const MAX_CATEGORY_DEPTH = 2; // 0..2 = three levels (03-data-model.md Category.depth)
+
+/** Recomputes `path` and `depth` for every descendant of `rootId`. Returns how many rows were rewritten. */
+async function rewriteSubtree(
+  tx: Prisma.TransactionClient,
+  rootId: string,
+  rootPath: string,
+  rootDepth: number,
+): Promise<number> {
+  const children = await tx.category.findMany({
+    where: { parentId: rootId },
+    select: { id: true, slug: true },
+  });
+  let count = 0;
+  for (const child of children) {
+    const path = `${rootPath}/${child.slug}`;
+    const depth = rootDepth + 1;
+    if (depth > MAX_CATEGORY_DEPTH) {
+      throw new AppError('VALIDATION_ERROR', 'This move would push descendants past the three-level limit', {
+        fieldErrors: { parentId: ['Maximum depth is 3 levels'] },
+      });
+    }
+    await tx.category.update({ where: { id: child.id }, data: { path, depth } });
+    count += 1 + (await rewriteSubtree(tx, child.id, path, depth));
+  }
+  return count;
+}
+
+export async function upsertCategory(
+  input: UpsertCategoryInput,
+): Promise<{ before: Category | null; after: Category }> {
+  return db.$transaction(async (tx) => {
+    const before = input.id ? await tx.category.findUnique({ where: { id: input.id } }) : null;
+    if (input.id && !before) throw new AppError('NOT_FOUND', 'Category not found', undefined, 404);
+
+    const parent = input.parentId
+      ? await tx.category.findUnique({
+          where: { id: input.parentId },
+          select: { id: true, path: true, depth: true },
+        })
+      : null;
+    if (input.parentId && !parent) {
+      throw new AppError('VALIDATION_ERROR', 'Parent category not found', {
+        fieldErrors: { parentId: ['Unknown parent'] },
+      });
+    }
+    const depth = parent ? parent.depth + 1 : 0;
+    if (depth > MAX_CATEGORY_DEPTH) {
+      throw new AppError('VALIDATION_ERROR', 'Categories may be at most three levels deep', {
+        fieldErrors: { parentId: ['Maximum depth is 3 levels'] },
+      });
+    }
+    const path = parent ? `${parent.path}/${input.slug}` : input.slug;
+
+    const data = {
+      slug: input.slug,
+      parentId: input.parentId,
+      path,
+      depth,
+      position: input.position,
+      imageKey: input.imageKey,
+      iconName: input.iconName,
+      isActive: input.isActive,
+      attributeSetId: input.attributeSetId,
+    };
+    const after = before
+      ? await tx.category.update({ where: { id: before.id }, data })
+      : await tx.category.create({ data });
+
+    for (const t of input.translations) {
+      const payload = {
+        name: t.name,
+        description: t.description ?? null,
+        metaTitle: t.metaTitle ?? null,
+        metaDescription: t.metaDescription ?? null,
+      };
+      await tx.categoryTranslation.upsert({
+        where: { categoryId_locale: { categoryId: after.id, locale: t.locale } },
+        create: { categoryId: after.id, locale: t.locale, ...payload },
+        update: payload,
+      });
+    }
+
+    if (before && before.path !== after.path) await rewriteSubtree(tx, after.id, after.path, after.depth);
+    return { before, after };
+  });
+}
+
+export async function moveCategory(input: {
+  categoryId: string;
+  parentId: string | null;
+  position: number;
+}): Promise<{
+  before: { parentId: string | null; path: string; position: number };
+  after: { parentId: string | null; path: string; position: number };
+  rewritten: number;
+}> {
+  return db.$transaction(async (tx) => {
+    const node = await tx.category.findUnique({
+      where: { id: input.categoryId },
+      select: { id: true, slug: true, parentId: true, path: true, depth: true, position: true },
+    });
+    if (!node) throw new AppError('NOT_FOUND', 'Category not found', undefined, 404);
+    if (input.parentId === node.id) {
+      throw new AppError('VALIDATION_ERROR', 'A category cannot be its own parent', {
+        fieldErrors: { parentId: ['Cannot be itself'] },
+      });
+    }
+
+    let parent: { id: string; path: string; depth: number } | null = null;
+    if (input.parentId) {
+      const found = await tx.category.findUnique({
+        where: { id: input.parentId },
+        select: { id: true, path: true, depth: true },
+      });
+      if (!found) {
+        throw new AppError('VALIDATION_ERROR', 'Parent category not found', {
+          fieldErrors: { parentId: ['Unknown parent'] },
+        });
+      }
+      if (found.path === node.path || found.path.startsWith(`${node.path}/`)) {
+        throw new AppError('VALIDATION_ERROR', 'A category cannot be moved under its own descendant', {
+          fieldErrors: { parentId: ['Would create a cycle'] },
+        });
+      }
+      parent = found;
+    }
+
+    const depth = parent ? parent.depth + 1 : 0;
+    if (depth > MAX_CATEGORY_DEPTH) {
+      throw new AppError('VALIDATION_ERROR', 'Categories may be at most three levels deep', {
+        fieldErrors: { parentId: ['Maximum depth is 3 levels'] },
+      });
+    }
+    const path = parent ? `${parent.path}/${node.slug}` : node.slug;
+
+    const updated = await tx.category.update({
+      where: { id: node.id },
+      data: { parentId: input.parentId, position: input.position, path, depth },
+    });
+    const rewritten = await rewriteSubtree(tx, node.id, path, depth);
+
+    return {
+      before: { parentId: node.parentId, path: node.path, position: node.position },
+      after: { parentId: updated.parentId, path: updated.path, position: updated.position },
+      rewritten,
+    };
+  });
 }
