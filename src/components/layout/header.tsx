@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { HeartIcon } from 'lucide-react';
 import { HeaderFrame } from '@/components/layout/header-frame';
 import { AccountMenu } from '@/components/layout/account-menu';
+import { AssistantLink } from '@/components/layout/assistant-link';
 import { CartButton } from '@/components/layout/cart-button';
 import { CountrySwitcher } from '@/components/layout/country-switcher';
 import { CurrencySwitcher } from '@/components/layout/currency-switcher';
@@ -67,6 +68,7 @@ export async function Header({ categories, currency, country, isSignedIn, phone 
             <HeartIcon aria-hidden="true" className="size-5" />
           </Link>
           <AccountMenu isSignedIn={isSignedIn} signOutAction={signOutAction} />
+          <AssistantLink />
           <CartButton />
         </div>
       </div>

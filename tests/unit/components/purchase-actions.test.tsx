@@ -7,6 +7,13 @@ vi.mock('@/components/wishlist/wishlist-button', () => ({ WishlistButton: () => 
 vi.mock('@/components/catalog/stock-alert-dialog', () => ({
   StockAlertDialog: () => <button>Notify me</button>,
 }));
+vi.mock('@/lib/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 describe('PurchaseActions', () => {
   it('uses the configured support number and includes product context for an out-of-stock variant', () => {
@@ -18,6 +25,7 @@ describe('PurchaseActions', () => {
             whatsappMessage: 'Ask about {name} ({variant}): {url}',
             askOnWhatsApp: 'Ask on WhatsApp',
           },
+          assistant: { askAboutProduct: 'Ask AI about this product' },
         }}
       >
         <PurchaseActions
@@ -40,6 +48,10 @@ describe('PurchaseActions', () => {
     expect(link).toHaveAttribute('href', expect.stringContaining('https://wa.me/252611111111?text='));
     expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain(
       'Ask about Phone (Blue): https://example.com/en/p/phone',
+    );
+    expect(screen.getByRole('link', { name: 'Ask AI about this product' })).toHaveAttribute(
+      'href',
+      '/assistant?product=phone',
     );
   });
 });

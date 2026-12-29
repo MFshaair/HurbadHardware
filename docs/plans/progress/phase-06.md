@@ -270,3 +270,52 @@ build.
   assistant/`). `pnpm i18n:check` reports 732 keys (708 + 24 new `assistant.*` keys, both
   locales). Full gate green: typecheck, lint, 614 unit tests, 442 integration tests, i18n:check,
   build (no new route yet — these components aren't wired into a page until a later task).
+
+## Task 10 — Assistant page and entry points (header, product page) — DONE
+
+`src/app/[locale]/(shop)/assistant/{page,loading}.tsx`,
+`src/components/assistant/ask-ai-button.tsx`, `src/components/layout/assistant-link.tsx`.
+Modified: `src/components/layout/header.tsx`, `src/components/catalog/purchase-actions.tsx`
+(not the plan's named `(shop)/p/[slug]/page.tsx` — see below),
+`tests/unit/components/assistant/ask-ai-button.test.tsx`,
+`tests/unit/components/purchase-actions.test.tsx`.
+
+- **The plan's own "modify" target `src/app/[locale]/(shop)/p/[slug]/page.tsx` doesn't exist** —
+  the real product page lives at `(product)/p/[slug]/page.tsx` (same `(shop)` vs `(product)` route
+  group mismatch already recorded in Task 1's prereq-test fixups), and it renders the page shell
+  only; the actual "add-to-cart / WhatsApp button row" the plan means lives one level down, in
+  `src/components/catalog/purchase-actions.tsx` (a `'use client'` component). It already declares
+  `productSlug: string` in its props interface — `product-detail-view.tsx` already passes it —
+  but never destructures or uses it. Added it to the destructuring and rendered
+  `<AskAiButton productSlug={productSlug} />` as the last item in that component's existing
+  `flex flex-wrap` button row, which is the actual "add-to-cart / WhatsApp row" the plan refers to.
+- The real `/[locale]/assistant` page needed the same two conventions every other dynamic-per-
+  visitor `(shop)` page already follows but the plan's literal code omits: `export const dynamic =
+  'force-dynamic'`, and an `eslint-disable-next-line @typescript-eslint/no-deprecated` comment
+  immediately above `setRequestLocale(locale)` (it's deprecated in this project's pinned next-intl
+  version — every other real call site has the same comment, word for word, confirmed in
+  `(shop)/cart/page.tsx`). Also imported `Locale` from `@/lib/money` rather than `@prisma/client`,
+  matching every sibling page in `(shop)`/`(account)`, not the plan's own import.
+- `messages/en.json`'s `nav.assistant` ("AI assistant") and `messages/so.json`'s `nav.assistant`
+  ("Kaaliyaha AI") turned out to **already exist** — apparently scaffolded in an earlier phase as
+  an unused nav placeholder — so Step 1 (add the nav string) was a no-op; verified the existing
+  values matched what the plan asked for exactly before skipping it.
+- `AssistantLink` was wired into the header's desktop right-hand cluster, immediately before
+  `<CartButton />`, exactly as instructed; not added to the separate mobile row-1 cluster (the
+  plan says "the right-hand cluster", singular, and the mobile row only has room for the logo,
+  nav toggle and cart button already).
+- Touching `purchase-actions.tsx` meant its existing unit test (`tests/unit/components/
+  purchase-actions.test.tsx`) now renders an `AskAiButton`, which calls `useTranslations('assistant')`
+  and `<Link>` from `@/lib/i18n/navigation` — neither of which that test's `NextIntlClientProvider`
+  messages or mocks previously covered. Rather than let next-intl's `MISSING_MESSAGE` console
+  error pass silently (the test would still pass — this codebase doesn't throw on a missing
+  namespace, it just logs — but that's not a reason to leave it broken), added the `assistant`
+  namespace to the test's `messages` prop and a `Link` mock matching the established pattern in
+  `tests/unit/components/product-card.test.tsx`, then asserted the new link's `href` too.
+- All 2 new tests (`ask-ai-button.test.tsx`) pass; `purchase-actions.test.tsx`'s one test still
+  passes with the new assertion added. `pnpm i18n:check` still reports 732 keys (no new ones — the
+  nav string already existed). Full gate green: typecheck, lint, 615 unit tests, 449 integration
+  tests (unchanged — no new integration tests this task), i18n:check, build
+  (`/[locale]/assistant` now appears in the route list, `●` like every other `(shop)` page that
+  uses `generateStaticParams` for `[locale]` despite being `dynamic = 'force-dynamic'` at runtime —
+  same treatment as `/cart` and `/checkout`).
