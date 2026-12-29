@@ -336,3 +336,19 @@ value) — fixed by making the script's product name unique per run.
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 113 files/557 tests; `pnpm
 test:int` 66 files/415 tests; `pnpm build` clean with all three product-editor routes compiling;
 live Playwright smoke check as described above.
+
+## Task 10 — Categories: `upsertCategory`, `moveCategory` with path rewrite, tree UI (HRN-144) — DONE
+
+Commit: `2165106`
+
+Matched the plan's draft closely — `Category`/`CategoryTranslation`'s schema shape (already
+confirmed reading it for Tasks 7–9) and the recursive `rewriteSubtree`/cycle/depth-limit checks
+needed no changes from what the plan wrote. `CategoryEditor` reuses the same
+read-`fieldErrors`-from-both-shapes fix `ProductEditor` needed in Task 9 (Zod validation errors
+land at `error.fieldErrors`; this service's own thrown `AppError` business-rule failures — cycles,
+the three-level depth limit — land in `error.meta.fieldErrors` instead). The usual non-existent
+Tailwind tokens (`border-line`, `bg-surface`, `text-ink-2`/`text-ink-3` with no dark pair) were the
+only other change from the plan's literal code.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 117 files/583 tests; `pnpm
+test:int` 67 files/419 tests; `pnpm build` clean, `/admin/categories` a real compiled route.
