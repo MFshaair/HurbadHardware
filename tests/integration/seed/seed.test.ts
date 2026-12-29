@@ -43,8 +43,8 @@ describe('seed', () => {
     expect(ram.options.map((o) => o.value)).toEqual(expect.arrayContaining(['8gb', '16gb']));
   });
 
-  it('creates 40 demo products with a default variant and stock', async () => {
-    expect(await db.product.count()).toBe(40);
+  it('creates 41 demo products with a default variant and stock', async () => {
+    expect(await db.product.count()).toBe(41);
     const p = await db.product.findUniqueOrThrow({
       where: { slug: 'samsung-galaxy-s25-256gb' },
       include: { variants: { include: { inventory: true } }, translations: true, attributeValues: true },
