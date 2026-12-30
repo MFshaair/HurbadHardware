@@ -708,3 +708,28 @@ place of the plan's `z.string().trim().min(1)`), and the `Button`-has-no-destruc
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 129 files/630 tests; `pnpm
 test:int` 78 files/465 tests; `pnpm build` clean, `/admin/reviews` and `/admin/questions` both
 compiling as real routes.
+
+## Task 21 — Content: banners, collections, pages (D9) (HRN-155) — DONE
+
+Commit: `18efdc3`
+
+`src/features/content/` didn't exist before this task; created fresh rather than extended. The
+real `Banner`, `Collection`, `CollectionItem` and `ContentPage` Prisma models matched the plan's
+draft exactly, including `CollectionItem` being an explicit join model with its own `position`
+column — replacing a collection's product list is a plain `deleteMany` + looped `create` inside a
+transaction, not the Task 18 implicit-many-to-many `connect`/`set` branch, since `CollectionItem`
+isn't an implicit relation. One real test bug in the plan's own draft: its `replaces collection
+items and keeps their order` test ran `Promise.all([createProduct({ sku: 'A-1' }), createProduct({
+sku: 'B-1' })])` — both calls default to the same `test-category`/`test-brand` natural-key `upsert`,
+and running them concurrently races that upsert (observed as a stray `Unique constraint failed on
+the fields: (slug)` and a cascading `Product_brandId_fkey` violation on the first run). Fixed by
+awaiting the two `createProduct` calls sequentially instead of in parallel — a fix to the test, not
+to `createProduct` or the new feature code. Otherwise a clean task: the usual `z.cuid2()`/literal-
+`z.enum` schema conventions, no `Button`-variant fixes needed (the plan's own draft used no
+`variant` prop anywhere in this task, which already resolves to the real `primary` default), and
+`border-line`/`bg-surface`/bare `text-ink-2` swapped for the real `border-hairline
+dark:border-hairline-dark`/`bg-card`/`text-ink-2 dark:text-on-dark-2` tokens throughout the four new
+editor/screen components.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 130 files/635 tests; `pnpm
+test:int` 80 files/477 tests; `pnpm build` clean, `/admin/content` compiling as a real route.
