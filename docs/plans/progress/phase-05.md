@@ -691,3 +691,20 @@ note.
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 129 files/630 tests; `pnpm
 test:int` 77 files/462 tests; `pnpm build` clean, `/admin/promotions` and `/admin/promotions/[id]`
 both compiling as real routes.
+
+## Task 20 — Reviews and Q&A moderation queues (D8, C9, C10) (HRN-154) — DONE
+
+Commit: `192f671`
+
+The cleanest task in this phase so far: the plan's draft matched the real `Review`/`Question`/
+`Answer` schema, the existing `recomputeRating(productId, tx)` helper (from an earlier phase,
+confirmed it does what the plan's own comment says — counts only `APPROVED` reviews, so it has to
+run on both approve and un-approve) and the real `createProduct`/`createUser`/`seedStaff`/`callAs`
+test harness exactly, with zero service-layer or schema surprises. Only the now-familiar mechanical
+changes applied: `z.cuid2()` for id fields and literal `z.enum([...])` for the status unions (in
+place of the plan's `z.string().trim().min(1)`), and the `Button`-has-no-destructive-variant fix
+(Tasks 15/17/19) for the Approve/Reject and Publish/Reject button pairs in both queues.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 129 files/630 tests; `pnpm
+test:int` 78 files/465 tests; `pnpm build` clean, `/admin/reviews` and `/admin/questions` both
+compiling as real routes.
