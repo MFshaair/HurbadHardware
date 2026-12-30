@@ -845,5 +845,15 @@
       "INTERNAL": "The assistant is unavailable right now. Please try again, or chat with us on WhatsApp."
     },
     "disclaimer": "Prices and stock come from our catalog and can change. Confirm at checkout."
+  },
+  "pwa": {
+    "installTitle": "Install Hurbad Hardware",
+    "installBody": "Add the shop to your home screen for faster browsing and offline access.",
+    "install": "Install",
+    "dismiss": "Not now",
+    "offlineTitle": "You are offline",
+    "offlineBody": "We could not reach the shop. Check your connection and try again — pages you have already visited still work.",
+    "retry": "Try again",
+    "goHome": "Go to the home page"
   }
 }

@@ -352,3 +352,38 @@ Modified: `src/components/layout/header.tsx`, `src/components/catalog/purchase-a
 - All 4 tests pass on both `--project desktop` and `--project mobile` (8 total, matching the
   plan's own expected count). Full gate green: typecheck, lint, 615 unit tests, 449 integration
   tests (unchanged), i18n:check, build.
+
+## Task 12 — PWA manifest and icons — DONE
+
+`src/app/manifest.ts`, `scripts/gen-icons.ts`, `public/icons/{icon-192,icon-512,
+icon-maskable-512}.png`, `tests/unit/app/{manifest,manifest-icons}.test.ts`.
+Modified: `package.json` (`gen:icons` script), `messages/{en,so}.json` (new `pwa` namespace,
+8 keys).
+
+- **The plan's literal `theme_color: '#0B3D91'` / `background_color: '#FAFAF7'` are not this
+  project's real brand colors.** `docs/specs/10-design-system.md §1` (visual identity) is itself
+  marked "superseded — see design/DESIGN.md", but its own §8 (PWA, not superseded) already states
+  the real values in plain prose: `theme #ff7417, background #fbfaf6` — and
+  `docs/plans/RECONCILIATION.md`'s own H3 entry states this explicitly a second time: "PWA
+  `theme_color` is `#ff7417`, `background_color` is `#fbfaf6`." Both exactly match this
+  codebase's real `--color-primary`/`--color-cream` tokens in `src/app/globals.css`. Used the
+  real values throughout (manifest, test, and the icon generator's background fill).
+- **The plan's literal `gen-icons.ts` synthesizes a generic "H" text glyph on a flat background —
+  RECONCILIATION.md's same H3 entry says PWA icons must derive from the real brand mark instead**
+  ("icons/PWA assets derive from `mark.svg` on `#ff7417`"). `design/brand/mark.svg` already exists:
+  a 330×330 rounded-square `#ff7417` background with three white rects forming an "H" glyph
+  (two vertical bars + one horizontal crossbar) — the same mark used by the `Logo` component
+  since Phase 0. Rewrote the generator to rasterize that real SVG via `sharp` for the two `any`
+  purpose icons (192/512), and for the maskable 512 variant, built a second SVG programmatically
+  from the mark's own glyph-rect coordinates (not its outer rounded-rect background, since a
+  maskable icon's background must be a full-bleed flat fill — the OS applies its own mask shape)
+  scaled into an 80% safe-zone box centered on a flat `#ff7417` 512×512 canvas, per the W3C
+  maskable-icon convention `10-design-system.md §8` references. Spot-checked both PNGs visually:
+  the `any` icon is the familiar rounded-square brand mark; the maskable one is a flat square with
+  the glyph correctly inset, not touching the edges.
+- Confirmed the plan's `description` string matches, verbatim, the existing root `layout.tsx`
+  metadata description already in use elsewhere in the app — no divergence there, used as-is.
+- All 6 new tests pass (3 manifest-shape, 3 icon-file-exists). `pnpm i18n:check` reports 740 keys
+  (732 + 8 new `pwa.*` keys, both locales). Full gate green: typecheck, lint, 623 unit tests, 451
+  integration tests (unchanged — no new integration tests this task), i18n:check, build
+  (`/manifest.webmanifest` now appears in the static route list).
