@@ -733,3 +733,43 @@ editor/screen components.
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 130 files/635 tests; `pnpm
 test:int` 80 files/477 tests; `pnpm build` clean, `/admin/content` compiling as a real route.
+
+## Task 22 — Settings: store, currencies, zones, warehouses, payment methods, staff, notifications (D10) (HRN-156) — DONE
+
+Commit: `d4aa579`
+
+The `currency/refresh-requested` Inngest event and the cron+event trigger on
+`currencyRefreshRates` were already wired up by an earlier phase — the plan's "Modify
+`src/lib/inngest/events.ts`/`currency-refresh-rates.ts`" step was a no-op, confirmed by reading
+both files before touching them. `SELF_ROLE_CHANGE` and `LAST_ADMIN` were already present in
+`ERROR_CODES` (`src/lib/errors.ts`), seeded for this exact task. Followed the established `z.enum()`
+(not `z.nativeEnum()`) convention for every Prisma-enum field and the `z.string().trim().toLowerCase().max(254).pipe(z.email())`
+convention (matching `features/auth/schemas.ts`'s magic-link schema) for the staff-invite email field.
+
+Two real gaps in shared test infrastructure, not in the admin feature code, found by running the
+plan's own test draft and reading the failure rather than assuming the draft was correct:
+
+1. `tests/integration/admin-ctx.ts`'s `vi.mock('@/lib/auth', ...)` exported only `auth`, never
+   `signIn` — the first task whose admin action (`adminUpsertStaffUser`, sending a magic-link
+   invite) calls the real `signIn` from `@/lib/auth`. Fixed by adding a `signIn: vi.fn(async () =>
+   undefined)` stub to that shared mock.
+2. `seedStaff()` used `db.user.create`, not `upsert`, so a test calling it a second time within one
+   test body (as this task's own draft does, to grab a second `admin` user) hit a unique-constraint
+   violation on email. Fixed by switching `mk()` to `db.user.upsert({ where: { email }, create:
+   ..., update: {} })` — safe for every existing caller since the first call's data is unchanged.
+
+A third, subtler issue surfaced only when running the *full* `pnpm test:int` suite (not just this
+file): `ExchangeRate`, `PaymentMethodConfig`, `Warehouse` and `DeliveryZone` are reference tables
+kept across tests (`tests/integration/truncate.ts`), so this file's own mutations of them (KES
+override, disabling `COD`, a new Hargeisa zone/warehouse) leaked into later test files in the same
+`pnpm test:int` run — `tests/integration/payments/registry.test.ts` (assumes `COD` enabled) failed
+nondeterministically depending on file order. Fixed with an `afterAll` that mirrors the existing
+convention in `tests/integration/currency/refresh-rates.test.ts`: re-run `seedReference()`, delete
+the zone/warehouse rows this file added, and — since `seedReference()`'s payment-method upsert
+never touches `minUsdCents`/`maxUsdCents` (not in the fixture) — explicitly reset `COD`'s min/max
+back to `null`. Verified by running the full integration suite three times in a row with no
+failures.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 130 files/635 tests; `pnpm
+test:int` 81 files/483 tests (run 3× to confirm no cross-file pollution); `pnpm build` clean,
+`/admin/settings` compiling as a real route.
