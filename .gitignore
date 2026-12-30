@@ -17,6 +17,12 @@
 /.next/
 /out/
 
+# serwist (generated service worker, built from src/app/sw.ts)
+public/sw.js
+public/sw.js.map
+public/swe-worker-*.js
+public/swe-worker-*.js.map
+
 # production
 /build
 
