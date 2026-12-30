@@ -128,3 +128,21 @@ export async function toggleHelpful(userId: string, reviewId: string): Promise<{
     return { helpfulCount: updated.helpfulCount };
   });
 }
+
+export async function moderateReview(input: {
+  reviewId: string;
+  status: 'APPROVED' | 'REJECTED';
+  note?: string;
+}) {
+  return db.$transaction(async (tx) => {
+    const before = await tx.review.findUnique({ where: { id: input.reviewId } });
+    if (!before) throw new AppError('NOT_FOUND', 'Review not found', undefined, 404);
+    const after = await tx.review.update({
+      where: { id: input.reviewId },
+      data: { status: input.status, moderationNote: input.note ?? null },
+    });
+    // recomputeRating counts only APPROVED reviews, so it must run on approve and on un-approve.
+    await recomputeRating(before.productId, tx);
+    return { before, after };
+  });
+}
