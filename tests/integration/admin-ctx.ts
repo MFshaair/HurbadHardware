@@ -10,7 +10,10 @@ type FakeSession = {
 } | null;
 let current: FakeSession = null;
 
-vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => current) }));
+vi.mock('@/lib/auth', () => ({
+  auth: vi.fn(async () => current),
+  signIn: vi.fn(async () => undefined),
+}));
 
 // Every admin Server Action goes through createAction(), which resolves its ActionContext via
 // resolveRequestContext() (auth() + cookies() + headers()). Mocking resolveRequestContext
@@ -43,7 +46,11 @@ export function mockSession(s: FakeSession) {
 
 export async function seedStaff(): Promise<{ staff: User; manager: User; admin: User; customer: User }> {
   const mk = (role: Role, email: string) =>
-    db.user.create({ data: { role, email, name: role, emailVerified: new Date() } });
+    db.user.upsert({
+      where: { email },
+      create: { role, email, name: role, emailVerified: new Date() },
+      update: {},
+    });
   const [staff, manager, admin, customer] = await Promise.all([
     mk('STAFF', 'staff@test.local'),
     mk('MANAGER', 'manager@test.local'),
