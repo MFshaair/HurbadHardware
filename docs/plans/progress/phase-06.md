@@ -680,3 +680,45 @@ Modified: `src/features/notifications/channels/email.ts` (extended, not rewritte
   the `email.ts`/footer fixes. Flagging this transparently rather than working around it, per
   standing practice; will retry opportunistically. Full gate otherwise green: typecheck, lint, 643
   unit tests, i18n:check (751 keys), build (`/en/contact` and `/so/contact` both live), e2e.
+
+## Task 18 — JSON-LD validation (M8) — DONE
+
+`src/lib/seo/jsonld-validate.ts`, `scripts/validate-jsonld.ts`,
+`tests/unit/lib/seo/jsonld-validate.test.ts`, `tests/e2e/jsonld.spec.ts`. Modified: `package.json`
+(`validate:jsonld` script), `src/app/[locale]/(product)/p/[slug]/page.tsx` (new Organization
+JSON-LD block), `src/app/[locale]/(shop)/page.tsx` (fixed a pre-existing broken icon path).
+
+- Implemented the validator and its test verbatim per the plan — the logic itself needed no
+  behavioural changes, all 7 tests passed on the first attempt.
+- **The plan's own literal `_typed: Product = node as unknown as Product; void _typed;` pattern
+  (repeated for `BreadcrumbList`/`Organization`) is dead code, not a real compile-time check**:
+  `@typescript-eslint/no-unnecessary-type-assertion` and `@typescript-eslint/no-meaningless-void-
+  operator` both flagged it, correctly — a cast through `unknown` defeats structural checking
+  entirely, so "a spec drift is a type error too" (the plan's own stated reason for this pattern)
+  was never actually true. Removed the three dead local variables and the now-unused `schema-dts`
+  import; kept a one-line comment on each `check*` function naming which `schema-dts` type its
+  field list corresponds to, for the same documentation intent without the non-functional
+  assertion. The real validation (the only thing that matters at runtime) is entirely the
+  path-based `require_()` checks, unaffected by this cleanup.
+- **Running `validate:jsonld` against the real build surfaced exactly the gap the plan's own
+  Step 4 warns about and tells the implementer to fix** ("fix the Phase 1 JSON-LD emitter, do not
+  relax the validator"): the real product page emits `Product` and `BreadcrumbList` blocks but no
+  `Organization` block at all — `organizationJsonLd()` (already a shared helper in `@/lib/seo.ts`)
+  is only ever called from the home page. Added a third `<script type="application/ld+json">` to
+  the product page using that same existing helper, rather than writing a new one.
+- **While doing that, found the home page's own existing `organizationJsonLd()` call already
+  pointed at a non-existent icon**: `absoluteUrl('/icon-512.png')` — no file at that exact root
+  path (confirmed with `ls public/icon-512.png`; the real files live at `public/icons/icon-512.png`
+  since Task 12). A pre-existing bug, unrelated to anything built this phase, caught only because
+  this task's own test fixture for the `Organization` block's `logo` field uses the *correct*
+  `/icons/icon-512.png` path, which is what tipped this off. Fixed both the new product-page call
+  and the home page's existing one to the real path.
+- `pnpm validate:jsonld` (against a real `pnpm build && pnpm start`) now reports
+  `3 JSON-LD block(s), 0 issue(s)` for `/en/p/samsung-galaxy-s25-256gb` — confirming the fix, not
+  just the test fixtures.
+- All 7 unit tests and 6 new e2e tests (3 × desktop + mobile) pass. Re-ran `tests/e2e/
+  catalog.spec.ts` afterward (its own product-page assertions already check for `"@type":
+  "Product"`/`"BreadcrumbList"` substrings, unaffected by adding a third script tag) to confirm no
+  regression from editing a page two tasks already depend on. Full gate green: typecheck, lint,
+  650 unit tests, 484 integration tests (unchanged — no new integration tests this task),
+  i18n:check, build.

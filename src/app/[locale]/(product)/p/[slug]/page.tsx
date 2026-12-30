@@ -21,7 +21,7 @@ import { isEligibleToReview, listReviewsQuery } from '@/features/reviews';
 import { ReviewsTab } from '@/components/reviews/reviews-tab';
 import { listQuestionsQuery } from '@/features/questions';
 import { QuestionsTab } from '@/components/questions/questions-tab';
-import { absoluteUrl, breadcrumbJsonLd, buildAlternates, jsonLdScript } from '@/lib/seo';
+import { absoluteUrl, breadcrumbJsonLd, buildAlternates, jsonLdScript, organizationJsonLd } from '@/lib/seo';
 import { CURRENCY_META } from '@/lib/money';
 import type { Locale } from '@/lib/money';
 
@@ -148,6 +148,14 @@ async function ProductContent({
         type="application/ld+json"
         dangerouslySetInnerHTML={jsonLdScript(
           breadcrumbJsonLd([{ name: t('home'), href: '/' }, ...product.breadcrumbs], locale),
+        )}
+      />
+      <script
+        type="application/ld+json"
+        // 01-product-spec.md M8: Google Rich Results requires an Organization block on every
+        // page that carries a Product block, not just the home page.
+        dangerouslySetInnerHTML={jsonLdScript(
+          organizationJsonLd('Hurbad Hardware', absoluteUrl('/icons/icon-512.png')),
         )}
       />
 
