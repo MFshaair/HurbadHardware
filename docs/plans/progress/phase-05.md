@@ -590,3 +590,46 @@ fallback directly, to be replaced once that task lands.
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 125 files/617 tests; `pnpm
 test:int` 74 files/451 tests; `pnpm build` clean, `/admin/orders/[id]/packing-slip` compiling as a
 real route.
+
+## Task 17 — Customers: list, detail, notes, block, export JSON, scrub (D6) (HRN-151) — DONE
+
+Commit: `81aedbf`
+
+The plan's own interfaces section says this task "Consumes: `scrubUser(userId)` from
+`src/features/users/service.ts`" as if it already existed — it did not. The PII-anonymisation
+logic was there, but only inlined directly inside `scrubDeletedUsers`'s per-user loop (the
+`users/scrub-deleted` cron, 30-day grace period), with no standalone callable form. Extracted it
+into a real `scrubUser(userId, now?)` function and had `scrubDeletedUsers` call it per user instead
+of duplicating the transaction; this is the one piece of real service-layer work this task did
+beyond what the plan's draft described, and it was necessary for `adminScrubCustomer` (an
+immediate, admin-triggered scrub with no grace period) to exist at all without copy-pasting the
+anonymisation transaction a second time. Re-ran the cron's own pre-existing test
+(`tests/integration/users/deletion.test.ts`) after the refactor — still 6/6 green, confirming the
+extraction didn't change its behaviour.
+
+One real test-fixture interaction, same family as earlier tasks: `seedStaff()` (the shared
+admin-test harness) seeds one `CUSTOMER`-role account (`customer@test.local`) alongside its
+staff/manager/admin accounts — the plan's draft test expected `listAdminCustomers({page:1}).total`
+to be exactly `1` (only the test's own new "Ali Hassan" user), which is off by one in this
+environment. Fixed the assertion to `2` and looked up the test's own user by id (`items.find(...)`)
+rather than assuming its position in the page.
+
+This project's `Button` component's variant set (no `destructive`/`default`, confirmed again from
+Tasks 15–16) recurred here too — fixed every such usage across `CustomerActions`, `CustomersTable`
+and the customer detail page to `variant="outline"` plus `className="text-danger"` where the plan's
+draft asked for a destructive look. Separately, `document.write` (used by the plan's "export opens
+in a new tab" helper) is a deprecated API flagged directly by `eslint`'s `no-deprecated` rule;
+rewrote it to build a `<pre>` element via `createElement`/`textContent` in the popup window instead
+— which, as a side benefit, also means the manual `.replaceAll('<', '&lt;')` escaping the plan's
+draft needed is no longer necessary (`textContent` already escapes by construction). Dropped one
+dead line from the plan's own `exportCustomerJson` draft — a destructuring assignment
+(`const { accounts, sessions, sessionVersion, ...profile } = user as ... as never`) whose result
+variable, `profile`, was never read, since the real return value builds its own `profile` object
+literal immediately below it.
+
+Design tokens: the usual swap throughout.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 125 files/617 tests; `pnpm
+test:int` 75 files/455 tests (including the pre-existing `deletion.test.ts` re-verified against the
+`scrubUser` refactor); `pnpm build` clean, `/admin/customers` and `/admin/customers/[id]` both
+compiling as real routes.
