@@ -24,20 +24,33 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       <body className="min-h-dvh antialiased">
         <ThemeProvider nonce={nonce}>
           <div className="flex min-h-screen bg-cream text-ink dark:bg-night">
-            <AdminSidebar role={role} />
+            {/*
+              A nested layout (e.g. the packing-slip print view) cannot opt out of this layout's
+              own chrome in the App Router — a child route is always rendered inside its parent
+              layout's JSX, never in its place. The sidebar/topbar/shortcuts are made print:hidden
+              here so a page like the packing slip, which needs a bare print-only sheet, can print
+              cleanly without them, instead of (impossibly) trying to skip this layout entirely.
+            */}
+            <div className="print:hidden">
+              <AdminSidebar role={role} />
+            </div>
             <div className="flex min-w-0 flex-1 flex-col">
-              <AdminTopbar
-                user={{
-                  name: session.user.name ?? session.user.email ?? 'Staff',
-                  role,
-                  image: session.user.image ?? null,
-                }}
-              />
-              <main id="admin-main" className="flex-1 p-4 md:p-6">
+              <div className="print:hidden">
+                <AdminTopbar
+                  user={{
+                    name: session.user.name ?? session.user.email ?? 'Staff',
+                    role,
+                    image: session.user.image ?? null,
+                  }}
+                />
+              </div>
+              <main id="admin-main" className="flex-1 p-4 md:p-6 print:p-0">
                 {children}
               </main>
             </div>
-            <AdminShortcuts />
+            <div className="print:hidden">
+              <AdminShortcuts />
+            </div>
             <Toaster position="top-right" richColors />
           </div>
         </ThemeProvider>
