@@ -665,3 +665,29 @@ so the plan's own "normalises the code" test needed a real category created inli
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 127 files/623 tests; `pnpm
 test:int` 76 files/459 tests; `pnpm build` clean, `/admin/coupons` and `/admin/coupons/[id]` both
 compiling as real routes.
+
+## Task 19 — Promotions admin (D7, C13) (HRN-153) — DONE
+
+Commit: `5a6fc67`
+
+None of `promotions-schemas.ts`/`promotions-admin.ts`/`promotions-admin-actions.ts` existed yet —
+created all three fresh, matching the plan's draft almost line for line (the `Promotion` model's
+real fields, `PromotionStatus` enum and the window rule `startsAt <= now < endsAt` all matched
+exactly). Before implementing, read the real storefront pricing path
+(`src/features/pricing/effective-price.ts`, already shipped from an earlier phase) to confirm this
+task wasn't duplicating or conflicting with it: `getEffectivePrice` already recomputes a
+promotion's live checkout-time effectiveness straight from its window (`windowCovers`) and a
+status gate that treats `ACTIVE`/`SCHEDULED` identically (`statusAllows`), never trusting the
+stored `status` field for the ACTIVE/SCHEDULED distinction. So `computePromotionStatus`, called
+here only to keep the *stored* `status` column a sensible admin-facing summary at upsert time, is
+not something checkout reads from, and could never go out of sync with real pricing — confirmed
+this is additive, not a second source of truth.
+
+Design tokens: the usual swap throughout `PromotionEditor` and both admin pages. `Badge`'s own
+`default`/`secondary`/`outline` variants (the untouched shadcn set, unlike `Button`'s restricted
+one) needed no changes here, matching the same distinction already noted in Task 17's progress
+note.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 129 files/630 tests; `pnpm
+test:int` 77 files/462 tests; `pnpm build` clean, `/admin/promotions` and `/admin/promotions/[id]`
+both compiling as real routes.
