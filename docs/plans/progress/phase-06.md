@@ -553,3 +553,57 @@ Modified: `next.config.ts`, `tsconfig.json`, `.gitignore`.
   parameterized case) with a comment pointing at Task 16, which re-adds it.
 - All 9 tests pass on the first attempt. Full gate green: typecheck, lint, 635 unit tests, 474
   integration tests (465 + 9 new), i18n:check, build.
+
+## Task 16 — Contact feature: `submitContact` and `sendPlainEmail` — DONE
+
+`src/features/contact/{schemas,service,actions,index}.ts`,
+`tests/unit/features/contact/schemas.test.ts`, `tests/integration/contact/submit-contact.test.ts`.
+Modified: `src/features/notifications/channels/email.ts` (extended, not rewritten — see below),
+`tests/integration/security/botid-wiring.test.ts` (the contact row re-added, plus one new test).
+
+- **No `(no token — BotID)` field anywhere**, same RECONCILIATION I6 adaptation as Task 15:
+  `contactSchema` has no token field at all (the plan's own literal schema/tests/action code is
+  corrupted with a `(no token — BotID)` placeholder everywhere a `turnstileToken` field would have
+  gone — an apparent redaction artifact in the phase-06-modern.md source, not something to carry
+  over). `submitContact`'s handler calls `await verifyHuman(ctx);` from `@/lib/human`, matching
+  every other action from Task 15.
+- **`sendPlainEmail` already existed** in `src/features/notifications/channels/email.ts` — real
+  signature `(to, subject, text): Promise<void>` using a lazy `resend()` getter, not the plan's
+  assumed top-level `resend` constant, and with no `replyTo` parameter and no error handling (a
+  failed send was silently swallowed). It had no real callers yet (only its own unit test), so
+  extending it was risk-free: added the optional `replyTo?: string` fourth parameter and made it
+  throw `AppError('INTERNAL', ...)` on a Resend error — the contact form needs confirmation the
+  message actually reached support, which the pre-existing implementation never gave any caller.
+  Kept the return type `Promise<void>` (not the plan's `Promise<{id: string}>`) since nothing
+  needs the provider message id and every other channel in this file discards it too.
+- **`logger.info({...}, 'msg')` is the wrong argument order again** (same Task 6/7 finding) —
+  fixed to `logger.info('contact message forwarded to support', { phone: input.phone })`.
+  Also dropped the plan's own explicit `maskPhone(input.phone)` call: `@/lib/logger`'s own
+  `redact()` already auto-masks any field literally named `phone` in log fields (confirmed by
+  reading it, and by three existing call sites in `auth/otp.ts` that pass the raw phone and rely
+  on this), so calling `maskPhone` a second time at the call site would be redundant and
+  inconsistent with how every other call site in this codebase does it. (`maskPhone` isn't even
+  in `@/lib/utils`, as the plan assumes — it's in `@/lib/logger`, alongside `redact`.)
+- **A genuine bug in the plan's own literal rate-limit test**: its `subject: \`s${i}\`` fixture
+  produces 2-character subjects (`"s0"`, `"s1"`, …), which fails this same schema's own
+  `subject.min(3)` rule — the loop would never actually reach the rate limiter at all, since every
+  iteration would be rejected by validation first. Changed to `` `sub${i}` `` (4+ chars).
+- **Rate-limit state isn't reset by `truncateAll()`** — it lives in `src/lib/redis.ts`'s in-memory
+  KV map (fake mode has no real Redis to flush), so successive tests in the same file that share
+  an IP accumulate against the same `contact:ip` bucket. Found this the hard way (the rate-limit
+  test failed even after fixing the subject-length bug, because three earlier tests in the same
+  file had already used up 3 of the 5 allowed submissions from the same `ctx.ip`). Added
+  `resetMemoryKv()` (from `@/lib/redis`, already used for exactly this in
+  `tests/integration/catalog/views.test.ts`) to this test's own `beforeEach`.
+- Re-added the `contact` row to Task 15's `tests/integration/security/botid-wiring.test.ts`
+  `it.each` scan (now that the file exists) and added one more test there,
+  `submitContact rejects a request the BotID check flags and sends no email` — completing that
+  file exactly as Task 15's own note promised ("skipped here and covered by this same scan re-run
+  in Task 16's own Step 4"). Hit the same `vi.mock` hoisting pitfall as the main contact test (a
+  directly-referenced `vi.fn()` inside a `vi.mock` factory throws "Cannot access ... before
+  initialization" because `vi.mock` calls are hoisted above `const` declarations) — fixed with the
+  same deferred-closure wrapper (`sendPlainEmail: (...args) => sendPlainEmailMock(...args)`)
+  already used in the main test file.
+- All 4 new unit tests, 5 new integration tests (`submit-contact.test.ts`), and the 2 additional
+  assertions in `botid-wiring.test.ts` (now 11 tests total there) pass. Full gate green:
+  typecheck, lint, 639 unit tests, 481 integration tests, i18n:check, build.
