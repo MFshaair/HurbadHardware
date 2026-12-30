@@ -857,6 +857,19 @@
     },
     "disclaimer": "Qiimaha iyo helitaanka waxay ka yimaadaan bakhaarkayaga waana isbeddeli karaan. Xaqiiji marka aad bixinayso."
   },
+  "contact": {
+    "title": "Nala soo xiriir",
+    "intro": "Fariin noo soo dir, waxaan kaaga jawaabi doonaa WhatsApp ama iimayl, badanaa hal maalin shaqo gudaheed.",
+    "name": "Magaca oo buuxa",
+    "phone": "Taleefan",
+    "email": "Iimayl (ikhtiyaari)",
+    "subject": "Mawduuca",
+    "message": "Fariinta",
+    "send": "Dir fariinta",
+    "sending": "Waa la dirayaa…",
+    "success": "Mahadsanid — fariintaadu waa la diray. Dhawaan waan kuula soo laaban doonnaa.",
+    "whatsappAlternative": "Ma doorbidaysaa WhatsApp? Halkaas nagala soo xiriir."
+  },
   "pwa": {
     "installTitle": "Ku rakib Hurbad Hardware",
     "installBody": "Dukaanka ku dar shaashadda hore si aad u hesho dhaqso iyo isticmaal internet la'aan.",
