@@ -517,3 +517,76 @@ violated the schema's own `reason.min(3)` before reaching the business check it 
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 121 files/599 tests; `pnpm
 test:int` 73 files/449 tests. No `src/app/**` files touched by this task, so no `pnpm build` run.
+
+## Task 15 — Order detail screen `/admin/orders/[id]` (D5, O3, O5) (HRN-149) — DONE
+
+Commit: `4bf729c`
+
+Same two real-codebase corrections as Task 14, both caught by `typecheck` before any test ran:
+`canTransition`/`ORDER_TRANSITIONS` are exported from `state-machine.ts` directly, not re-exported
+from `service.ts` as the plan's draft import suggested; and the real `Actor`/`TransitionableOrder`
+shapes use `kind`/`hasCodPayment`, not the `type`/`shipmentCount`/`paymentMethod` fields the plan's
+draft `canTransition(...)` call in `getAdminOrder` used. Fixed `getAdminOrder`'s
+`allowedTransitions` computation to build `hasCodPayment` from the order's own payments list and
+pass `{ kind: 'staff', userId, role }`, exactly matching the fix already applied in Task 14's
+`addShipmentEvent` and in the real `transition()` function itself.
+
+One new real finding, specific to this task's UI: this project's `Button` component (confirmed by
+reading its own doc comment) ships only five variants — `primary | ink | outline | ghost |
+whatsapp` — "there is no square/destructive/secondary/link variant." The plan's draft used
+shadcn's default variant names (`variant="destructive"`, `variant="default"`) in
+`OrderStatusActions` (for the CANCELLED/REFUNDED buttons) and `RefundDialog` (the Refund submit
+button), which fails `typecheck` immediately against the real `ButtonProps` union. Fixed both to
+`variant="outline" className="text-danger"` for the dangerous action and `variant="primary"` for
+the default one, matching the destructive-button convention already established in
+`VariantMatrix`/`MediaUploader` from earlier tasks. `Badge`'s variant set is the untouched shadcn
+one (`default`/`secondary`/`destructive`/`outline`/`ghost`/`link`), so every `Badge
+variant="destructive"`/`"default"` in this task's files (and in `OrdersTable` from Task 13) was
+already correct and needed no change.
+
+Dropped the plan's own `items.length > 0` assertion from the draft test — same as Task 14,
+`createOrder` with no `items` creates zero `OrderItem` rows, and nothing else in this test needs
+real items. Design tokens: same swap as every prior task, plus one new pairing used here for the
+first time, `text-ink dark:text-on-dark` (for a status-event label inside `ShipmentsCard`) —
+confirmed from `globals.css` that `--color-ink`/`--color-on-dark` are the raw light/dark ink
+values (as opposed to `--foreground`, which already flips automatically via the `.dark` selector),
+so the Tailwind utility bound directly to `--color-ink` needs the same explicit `dark:` pairing as
+every other raw ink/on-dark token in this codebase.
+
+The page links to `/admin/customers/[id]` (Task 17) and `/admin/orders/[id]/packing-slip`
+(Task 16) before either route exists yet — consistent with how earlier tasks have forward-linked
+to not-yet-built admin routes; Next.js doesn't validate a dynamic route's existence at build time.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 122 files/607 tests; `pnpm
+test:int` 74 files/451 tests; `pnpm build` clean, `/admin/orders/[id]` compiling as a real route.
+
+## Task 16 — Packing slip print view (D5) (HRN-150) — DONE
+
+Commit: `6a4d1c8`
+
+One real structural finding, more significant than a usual field/import mismatch: the plan's own
+comment on the packing slip's nested `layout.tsx` says "Bare layout: the packing slip must not
+inherit the admin sidebar or topbar" — but that is not something a nested layout can do in the
+Next.js App Router. A child route is always rendered *inside* its parent layout's own JSX, never
+in its place; `AdminLayout` (`src/app/admin/layout.tsx`, from Task 2) unconditionally renders
+`<AdminSidebar>`/`<AdminTopbar>`/`<AdminShortcuts>` around `{children}` for every route under
+`/admin`, including this one, so no amount of code in the packing-slip's own `layout.tsx` could
+ever suppress them — there is nothing for it to override from inside the `{children}` slot it
+owns. Confirmed this by reading `AdminLayout`'s real source rather than trusting the plan's
+comment. Fixed at the real point of control: `AdminLayout` itself now wraps its sidebar, topbar
+and shortcuts each in a `print:hidden` div (and its `<main>` gets `print:p-0`), so *any* page
+under `/admin` prints its own content only — not just the packing slip, which happens to be the
+first page in this admin to actually need it. The packing-slip's own `layout.tsx` still exists,
+now correctly scoped to only bringing in `print.css` (the `@page` rule) and a bare white canvas
+for on-screen use, with its comment corrected to describe what it actually does.
+
+Everything else — `PackingSlip`'s address/pickup-location rendering, the item table with serial
+numbers or an underscore placeholder, `PrintButton`'s click/auto-print behaviour — matched the
+plan's draft exactly, needing only the usual `AdminOrderDetailDTO`-shaped test fixture (already
+confirmed compatible with Task 15's real DTO). Per the plan's own instruction, `getSetting('store
+.name', ...)` (Task 22) is not available yet, so the page inlines the literal `'Hurbad Hardware'`
+fallback directly, to be replaced once that task lands.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 125 files/617 tests; `pnpm
+test:int` 74 files/451 tests; `pnpm build` clean, `/admin/orders/[id]/packing-slip` compiling as a
+real route.
