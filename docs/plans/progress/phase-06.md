@@ -387,3 +387,56 @@ Modified: `package.json` (`gen:icons` script), `messages/{en,so}.json` (new `pwa
   (732 + 8 new `pwa.*` keys, both locales). Full gate green: typecheck, lint, 623 unit tests, 451
   integration tests (unchanged — no new integration tests this task), i18n:check, build
   (`/manifest.webmanifest` now appears in the static route list).
+
+## Task 13 — Serwist service worker and the offline page — DONE
+
+`src/app/sw.ts`, `src/app/[locale]/(shop)/offline/page.tsx`, `tests/unit/app/sw-config.test.ts`.
+Modified: `next.config.ts`, `tsconfig.json`, `.gitignore`.
+
+- **`next.config.ts` already composes three other config HOCs** (`withSentryConfig(withBotId(
+  withNextIntl(nextConfig)), {...})`), which the plan's own literal `export default
+  withSerwist(nextConfig)` would have silently discarded. Inserted `withSerwist` into the existing
+  chain (`withSentryConfig(withSerwist(withBotId(withNextIntl(nextConfig))), {...})`) — right next
+  to `withBotId`, since like it and `withNextIntl`, `withSerwistInit(options)` returns a plain
+  `(config?: NextConfig) => NextConfig` function (confirmed against the installed package's own
+  `.d.mts`), the same shape as the other two, whereas `withSentryConfig` takes a second options
+  argument and is already established as the outermost wrapper.
+- **The plan's own test asserts `sw` contains the literal string `'navigateFallback'`, but that
+  option name does not exist anywhere in `serwist@9.6.0`'s real public API** (confirmed by reading
+  its type declarations in full) — the real, and only, way to register an offline fallback is
+  `fallbacks: { entries: [{ url, matcher }] }`, which is exactly what the plan's own `sw.ts` code
+  snippet already uses one paragraph later. This is an internal inconsistency in the plan itself
+  (`navigateFallback` is Workbox-era terminology; Serwist renamed it), not a real/implementation
+  mismatch to adapt around — fixed by changing the test's own assertion to check for `'fallbacks'`
+  instead, since the implementation is already correct.
+- **RECONCILIATION.md F6 ("Offline fallback: Single `/en/offline` page rendering both languages'
+  copy") directly contradicts the plan's own literal `offline/page.tsx`**, which renders only the
+  current locale's `pwa.offlineTitle`/`offlineBody` via `getTranslations({locale})` from the
+  request's own `params.locale` — that would produce two working pages (`/en/offline` *and*
+  `/so/offline`), each monolingual, not "a single page" with "both languages' copy". Rewrote the
+  page to: (1) guard with `if (locale !== 'en') notFound();` (the same `notFound()`-from-
+  `next/navigation` guard pattern already used by `p/[slug]`, `b/[slug]`, `c/[...slug]` etc.) so
+  only `/en/offline` ever renders real content — `/so/offline` still exists as a build artifact
+  (the `[locale]` layout's `generateStaticParams` still statically generates both locale variants,
+  confirmed in the build output listing both `/en/offline` and `/so/offline`) but serves Next's
+  not-found page at that path; and (2) call `getTranslations({ locale: 'en', namespace: 'pwa' })`
+  **and** `getTranslations({ locale: 'so', namespace: 'pwa' })` explicitly (not the request's own
+  current locale) and render both languages' heading/body stacked, plus both languages' "go home"
+  label on the one button — satisfying F6's "single page, both languages" literally. Matches the
+  service worker's own hardcoded fallback URL (`/en/offline`) exactly, since a service worker
+  responding from cache during an outage cannot reliably resolve the visitor's cookie-based locale
+  anyway.
+- Applied the same two conventions as Task 10's `/assistant` page (confirmed identical real
+  conventions again here): `export const dynamic = 'force-dynamic'`, and the
+  `eslint-disable-next-line @typescript-eslint/no-deprecated` comment above `setRequestLocale`.
+- Confirmed `@serwist/next/typings` (tsconfig's new `types` entry) is a real subpath — it wasn't
+  obvious from a filename search (no `typings.*` file exists), but the package's own `exports` map
+  in its `package.json` does define it, pointing at `dist/sw-entry.d.mts`'s ambient globals.
+- The plan's own `.gitignore` instruction only covers `public/sw.js` (and a swe-worker glob); the
+  build also writes `public/sw.js.map`, which isn't covered by either pattern — caught because it
+  showed up in `git status` as a new file to commit. Added `public/sw.js.map` and
+  `public/swe-worker-*.js.map` alongside the originals.
+- All 4 new tests pass. Full gate green: typecheck, lint, 627 unit tests, 451 integration tests
+  (unchanged — no new integration tests this task), i18n:check, build (`public/sw.js` generated,
+  56 KB; `/en/offline` and `/so/offline` both appear in the static route list, the latter serving
+  a 404 via the `notFound()` guard as intended).

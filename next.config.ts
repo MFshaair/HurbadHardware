@@ -1,8 +1,16 @@
 import { withSentryConfig } from '@sentry/nextjs';
+import withSerwistInit from '@serwist/next';
 import { withBotId } from 'botid/next/config';
 import createNextIntlPlugin from 'next-intl/plugin';
 import type { NextConfig } from 'next';
 const withNextIntl = createNextIntlPlugin('./src/lib/i18n/request.ts');
+const withSerwist = withSerwistInit({
+  swSrc: 'src/app/sw.ts',
+  swDest: 'public/sw.js',
+  // The dev server would otherwise serve a stale precache while you edit.
+  disable: process.env.NODE_ENV === 'development',
+  reloadOnOnline: true,
+});
 const mediaHost = process.env.NEXT_PUBLIC_MEDIA_HOST;
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -32,7 +40,7 @@ const nextConfig: NextConfig = {
     },
   ],
 };
-export default withSentryConfig(withBotId(withNextIntl(nextConfig)), {
+export default withSentryConfig(withSerwist(withBotId(withNextIntl(nextConfig))), {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   silent: true,
