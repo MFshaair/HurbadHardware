@@ -319,3 +319,36 @@ Modified: `src/components/layout/header.tsx`, `src/components/catalog/purchase-a
   (`/[locale]/assistant` now appears in the route list, `●` like every other `(shop)` page that
   uses `generateStaticParams` for `[locale]` despite being `dynamic = 'force-dynamic'` at runtime —
   same treatment as `/cart` and `/checkout`).
+
+## Task 11 — E2E journey 10: AI assistant — DONE
+
+`tests/e2e/assistant.spec.ts`. Modified: `src/components/layout/mobile-nav.tsx`.
+
+- The product fixture seeded in Task 1 (`tecno-spark-30-5g`) had been wiped from the test
+  database by this session's own later `pnpm test:int` runs (`Product` isn't in `truncateAll`'s
+  `KEEP` list, same as every other phase's finding on this) — re-ran `pnpm db:seed` before the
+  first real run, exactly as Phase 3's own progress note already recorded as the standing fix for
+  this ("a seed step belongs between [reset and e2e]"). Re-seeded again after this task's
+  `pnpm build`/`pnpm test:int` runs wiped it a second time, immediately before the final
+  verification run below.
+- `pnpm exec playwright test` fails outright in this sandbox without `PLAYWRIGHT_CHROMIUM_PATH=
+  /opt/pw-browsers/chromium` set — the pinned `@playwright/test` version's bundled
+  `chromium_headless_shell` revision doesn't match what's pre-installed here. `playwright.config.ts`
+  already has a documented opt-in for exactly this (`...(process.env.PLAYWRIGHT_CHROMIUM_PATH ?
+  {launchOptions:{executablePath:...}} : {})`, with its own comment about sandboxes pre-installing
+  a mismatched revision) — not a new finding, just confirming the existing escape hatch is still
+  the right one to use.
+- The plan's own literal `'header entry point opens the assistant'` test fails on the `mobile`
+  project (Pixel 7 viewport): `AssistantLink` (Task 10) was wired only into the desktop header's
+  `lg:flex` right-hand cluster, so on a narrow viewport there is no element with the accessible
+  name "AI assistant" to click — exactly the kind of real wiring gap this task's own Step 3 exists
+  to catch ("Fix any wiring the spec exposes... No new features"). Fixed two ways: (1) added an
+  `/assistant` text link to `MobileNav`'s existing account-links block (next to Account/Orders/
+  Wishlist, inside the hamburger `Sheet`) — a minimal addition, not a new feature, since the
+  entry point itself already existed and just needed a mobile-reachable home; (2) updated the
+  test itself to open the mobile menu first when its trigger is visible, mirroring the exact
+  `if (await x.isVisible().catch(() => false)) await x.click();` pattern `tests/e2e/
+  catalog.spec.ts` already uses for its own Sheet-only "Filters" trigger on narrow viewports.
+- All 4 tests pass on both `--project desktop` and `--project mobile` (8 total, matching the
+  plan's own expected count). Full gate green: typecheck, lint, 615 unit tests, 449 integration
+  tests (unchanged), i18n:check, build.

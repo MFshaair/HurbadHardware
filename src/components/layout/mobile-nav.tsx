@@ -106,6 +106,11 @@ export function MobileNav({ categories, currency, country, isSignedIn, phone }: 
               {tNav('wishlist')}
             </Link>
           </SheetClose>
+          <SheetClose asChild>
+            <Link href="/assistant" className="block py-2 text-sm">
+              {tNav('assistant')}
+            </Link>
+          </SheetClose>
         </div>
 
         <div className="px-4">
