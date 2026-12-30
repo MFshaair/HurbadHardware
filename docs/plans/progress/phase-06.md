@@ -501,3 +501,55 @@ Modified: `next.config.ts`, `tsconfig.json`, `.gitignore`.
   to confirm the `next.config.ts`/precache changes didn't regress anything from Task 11.
   Full gate green: typecheck, lint, 632 unit tests, 455 integration tests (unchanged), i18n:check,
   build, e2e (`pwa.spec.ts` 10/10, `assistant.spec.ts` 8/8).
+
+## Task 15 — BotID on every abuse-prone action — DONE
+
+`tests/integration/security/botid-wiring.test.ts` (new; the plan names it
+`turnstile-wiring.test.ts` — renamed, see below). No production files modified.
+
+- **All four target actions were already wired** — `requestOtpAction` (not `requestOtp`, the
+  plan's assumed export name; `src/features/auth/actions.ts`), `submitReview`
+  (`src/features/reviews/actions.ts`), `trackOrderPublic` (`src/features/orders/actions.ts`) and
+  `subscribeStockAlert` (`src/features/stock-alerts/actions.ts`) each already call `await
+  verifyHuman(ctx);` as their handler's first statement, confirmed by reading all four files
+  directly. RECONCILIATION.md I6's own cross-reference list already said so ("Phase 0 Tasks 10,
+  19; Phase 2 Task 17; Phase 3 Task 19; Phase 4 Tasks 15, 25") — these were done across five
+  earlier phases, well before this one started. `src/features/contact/actions.ts` is the only
+  genuinely missing piece, and it doesn't exist until Task 16 creates it (exactly as the plan's
+  own note anticipates). So this task added no production code — only the regression-guarding
+  test the plan calls for, which is real, newly-needed coverage: only `trackOrderPublic` already
+  had a `BOT_CHECK_FAILED` test (in `tests/integration/orders/actions-wrappers.test.ts`, from an
+  earlier phase); `requestOtpAction`, `submitReview` and `subscribeStockAlert` had none.
+- **Renamed the test file from the plan's own `turnstile-wiring.test.ts` to
+  `botid-wiring.test.ts`** — the whole point of this task is that the mechanism is BotID, not
+  Turnstile, and every line of the file's own content (its `describe` block, comments, assertions)
+  already says "BotID"; keeping a filename that still says "turnstile" would be the exact
+  confusion RECONCILIATION I6 exists to clear up.
+  — this is a file **rename** for a test the plan itself names, not a change to app code, so it
+  carries none of the usual risk of diverging from a shared filename other tooling depends on.
+- **No `turnstileToken` field exists on any of these four schemas** — per RECONCILIATION I6
+  ("action schemas drop `turnstileToken`"), confirmed directly against
+  `requestOtpSchema`/`submitReviewSchema`/`subscribeStockAlertSchema`/`trackOrderPublicSchema`.
+  The plan's own literal test tries to pass one anyway (as a corrupted-looking `(no token —
+  BotID)` placeholder in the phase-06-modern.md source, suggesting an incomplete redaction when
+  RECONCILIATION's rename was written up) — there is no token to simulate "bad" with. Used the
+  established fake-mode signal instead: mocking `next/headers`' `headers()` to return an
+  `x-fake-bot: 1` header when a shared `botState.fakeBot` flag is set, exactly the pattern already
+  proven in `tests/integration/orders/actions-wrappers.test.ts`'s own `trackOrderPublic` BotID
+  test. Every `createAction` handler also calls `resolveRequestContext()` internally regardless of
+  `auth: 'public'` vs `'user'`, which needs real Next.js request scope `cookies()`/`headers()` the
+  same way Task 7 found — so `@/lib/action-context` is mocked too, with a mutable shared `CTX`
+  object (`userId`/`role` set only for `submitReview`'s `auth: 'user'` case), again mirroring
+  `actions-wrappers.test.ts`'s own established pattern rather than inventing a new one.
+- The plan's own literal side-effect assertion for `requestOtpAction`
+  (`prisma.notificationLog.count()`) doesn't apply to the real implementation: `requestOtp`
+  (`@/features/auth/otp.ts`) stores the OTP challenge in a KV/Redis-backed structure and never
+  writes a `NotificationLog` row at all — confirmed by reading the function in full. Dropped that
+  specific assertion for this action rather than inventing a KV-key check; the one that does carry
+  real weight (`subscribeStockAlert` writing no `StockAlert` row) is kept, backed by the real
+  `db.stockAlert.count()` check.
+- The `contact/actions.ts` row is left out of this file's `it.each` scan entirely (not included
+  and skipped — genuinely absent, so `readFileSync` would throw instead of failing a single
+  parameterized case) with a comment pointing at Task 16, which re-adds it.
+- All 9 tests pass on the first attempt. Full gate green: typecheck, lint, 635 unit tests, 474
+  integration tests (465 + 9 new), i18n:check, build.
