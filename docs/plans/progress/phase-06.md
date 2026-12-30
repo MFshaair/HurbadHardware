@@ -436,6 +436,11 @@ Modified: `next.config.ts`, `tsconfig.json`, `.gitignore`.
   build also writes `public/sw.js.map`, which isn't covered by either pattern — caught because it
   showed up in `git status` as a new file to commit. Added `public/sw.js.map` and
   `public/swe-worker-*.js.map` alongside the originals.
+- `.gitignore` doesn't govern what ESLint lints — a plain `pnpm build` leaves `public/sw.js` on
+  disk (even though git ignores it) and a subsequent `pnpm lint` then fails trying to parse it as
+  a TS-project file ("was not found by the project service"). Added the same two glob patterns to
+  `eslint.config.mjs`'s own top-level `ignores` array (which already excludes `.next/**`,
+  `coverage/**`, etc. for the same reason) — not something the plan mentioned at all.
 - All 4 new tests pass. Full gate green: typecheck, lint, 627 unit tests, 451 integration tests
   (unchanged — no new integration tests this task), i18n:check, build (`public/sw.js` generated,
   56 KB; `/en/offline` and `/so/offline` both appear in the static route list, the latter serving
