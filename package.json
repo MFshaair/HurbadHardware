@@ -27,6 +27,7 @@
     "db:seed:prod": "tsx prisma/seed/index.ts --prod",
     "email:dev": "email dev --dir emails",
     "i18n:check": "tsx scripts/i18n-check.ts",
+    "gen:icons": "tsx scripts/gen-icons.ts",
     "inngest:dev": "npx inngest-cli@latest dev -u http://localhost:3000/api/inngest",
     "lhci": "lhci autorun",
     "prepare": "lefthook install"

@@ -856,5 +856,15 @@
       "INTERNAL": "Kaaliyaha hadda lama heli karo. Fadlan mar kale isku day ama WhatsApp nagala soo xiriir."
     },
     "disclaimer": "Qiimaha iyo helitaanka waxay ka yimaadaan bakhaarkayaga waana isbeddeli karaan. Xaqiiji marka aad bixinayso."
+  },
+  "pwa": {
+    "installTitle": "Ku rakib Hurbad Hardware",
+    "installBody": "Dukaanka ku dar shaashadda hore si aad u hesho dhaqso iyo isticmaal internet la'aan.",
+    "install": "Rakib",
+    "dismiss": "Hadda maya",
+    "offlineTitle": "Internet ma jirto",
+    "offlineBody": "Dukaanka lama gaari karin. Fadlan hubi xiriirkaaga oo mar kale isku day — boggagga aad hore u booqatay wali way shaqeeyaan.",
+    "retry": "Mar kale isku day",
+    "goHome": "Bogga hore u laabo"
   }
 }
