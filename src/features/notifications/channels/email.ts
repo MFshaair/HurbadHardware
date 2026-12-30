@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Resend } from 'resend';
 import type { NotificationChannel } from '@prisma/client';
 import { env } from '@/lib/env';
+import { AppError } from '@/lib/errors';
 import type { MessageChannel, OutboundMessage, SendResult } from '../ports';
 import { TEMPLATES } from '../templates';
 
@@ -34,7 +35,22 @@ export class ResendEmailChannel implements MessageChannel {
   }
 }
 
-/** Plain-text email with no React template (operational mails: exports, deletion confirmations). */
-export async function sendPlainEmail(to: string, subject: string, text: string): Promise<void> {
-  await resend().emails.send({ from: env.EMAIL_FROM, to, subject, text });
+/**
+ * Plain-text email with no React template (operational mails: exports, deletion confirmations,
+ * and the contact form — M5 — which also passes `replyTo` so support can reply directly).
+ */
+export async function sendPlainEmail(
+  to: string,
+  subject: string,
+  text: string,
+  replyTo?: string,
+): Promise<void> {
+  const { error } = await resend().emails.send({
+    from: env.EMAIL_FROM,
+    to,
+    subject,
+    text,
+    ...(replyTo ? { replyTo } : {}),
+  });
+  if (error) throw new AppError('INTERNAL', `Email send failed: ${error.message}`);
 }

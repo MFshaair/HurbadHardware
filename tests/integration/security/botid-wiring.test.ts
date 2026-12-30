@@ -28,8 +28,14 @@ const CTX = {
 };
 vi.mock('@/lib/action-context', () => ({ resolveRequestContext: async () => CTX }));
 
+const sendPlainEmailMock = vi.fn(async (..._args: [string, string, string, string | undefined]) => undefined);
+vi.mock('@/features/notifications/channels/email', () => ({
+  sendPlainEmail: (...args: [string, string, string, string | undefined]) => sendPlainEmailMock(...args),
+}));
+
 import { db } from '@/lib/db';
 import { requestOtpAction } from '@/features/auth/actions';
+import { submitContact } from '@/features/contact/actions';
 import { submitReview } from '@/features/reviews/actions';
 import { trackOrderPublic } from '@/features/orders/actions';
 import { subscribeStockAlert } from '@/features/stock-alerts/actions';
@@ -51,8 +57,7 @@ describe('M5 — BotID is verified server-side on every abuse-prone action', () 
     'src/features/reviews/actions.ts',
     'src/features/orders/actions.ts',
     'src/features/stock-alerts/actions.ts',
-    // src/features/contact/actions.ts doesn't exist until Task 16 creates it; skipped here and
-    // covered by this same scan re-run in Task 16's own Step 4.
+    'src/features/contact/actions.ts',
   ])("%s calls verifyHuman from @/lib/human as the handler's first statement", (file) => {
     const src = readFileSync(resolve(root, file), 'utf8');
     expect(src, `${file} must import verifyHuman from @/lib/human`).toContain("from '@/lib/human'");
@@ -99,5 +104,17 @@ describe('M5 — BotID is verified server-side on every abuse-prone action', () 
     });
     expect(res).toMatchObject({ ok: false, error: { code: 'BOT_CHECK_FAILED' } });
     expect(await db.review.count()).toBe(0);
+  });
+
+  it('submitContact rejects a request the BotID check flags and sends no email', async () => {
+    botState.fakeBot = true;
+    const res = await submitContact({
+      name: 'Ayaan Hersi',
+      phone: '+252612345678',
+      subject: 'Warranty question',
+      message: 'This message should never be emailed because BotID flagged the request.',
+    });
+    expect(res).toMatchObject({ ok: false, error: { code: 'BOT_CHECK_FAILED' } });
+    expect(sendPlainEmailMock).not.toHaveBeenCalled();
   });
 });
