@@ -722,3 +722,23 @@ JSON-LD block), `src/app/[locale]/(shop)/page.tsx` (fixed a pre-existing broken 
   regression from editing a page two tasks already depend on. Full gate green: typecheck, lint,
   650 unit tests, 484 integration tests (unchanged — no new integration tests this task),
   i18n:check, build.
+- **Infra finding, not a code bug**: a `catalog.spec.ts` run immediately after `pnpm test:int`
+  (which truncates `Product`/`Category`) without re-seeding first showed up to 22 failures, because
+  `getCategoryByPath`/etc. are wrapped in `unstable_cache` (`src/features/catalog/cache.ts`,
+  `revalidate: 3600`) — a request made while the DB was empty gets a `null` cached to disk under
+  `.next/cache` for a full hour, and `pnpm db:seed` alone doesn't invalidate it. Fixed by
+  `rm -rf .next/cache && pnpm db:seed && pnpm build` before re-running; `catalog.spec.ts` then
+  passed 26/26. Worth remembering for any future task: always wipe `.next/cache` (or do a fresh
+  `pnpm build`) after any `pnpm test:int`/truncation + reseed, before trusting an e2e run against
+  `pnpm start`.
+- A subsequent full-suite (`pnpm exec playwright test` over every spec) run showed 3 failures
+  (`catalog.spec.ts`'s header-search-keyboard-nav test, and journey 1's guest-EVC-checkout test,
+  plus one more `category page` instance before the cache fix above) — all 3 reproduced as pure
+  flakiness under full-suite parallel load: each passed 3/3 when re-run in isolation immediately
+  after. None of Task 18's own diff (two JSON-LD script tags, one icon-path string) touches search
+  suggestions, keyboard handling, or checkout navigation, so this is pre-existing suite flakiness
+  under load, not a regression — flagging it here rather than silently re-running until green.
+- Also added `test-results/**` to `eslint.config.mjs`'s own `ignores` (it was already in
+  `.gitignore` but not there) after `pnpm lint` hit an `ENOENT` reading a Playwright trace resource
+  that a concurrent background e2e run was writing/deleting — same "`.gitignore` alone isn't enough
+  for ESLint" lesson as Task 13's `public/sw.js`.
