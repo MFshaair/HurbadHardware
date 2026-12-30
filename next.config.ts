@@ -10,6 +10,15 @@ const withSerwist = withSerwistInit({
   // The dev server would otherwise serve a stale precache while you edit.
   disable: process.env.NODE_ENV === 'development',
   reloadOnOnline: true,
+  // The __fake/** test-only routes (Phase 0/4) are never used by a real visitor, and their
+  // dynamic-segment chunk (upload/[...key]) 404s when precached: the manifest URL percent-encodes
+  // its brackets (%5B...key%5D), but Next's static file server only matches the literal,
+  // unencoded [...key] path on disk — a real mismatch, not a stale build artifact (confirmed by
+  // a from-scratch `rm -rf .next && pnpm build`, same 404 every time). Excluding the whole
+  // __fake tree sidesteps it and matches the general PWA goal of only precaching real storefront
+  // assets anyway. `.js.map` files are never served (sourcemaps aren't published to end users)
+  // and would 404 the same way if left in the precache list.
+  exclude: [/\/__fake\//, /%5F%5Ffake/, /\.map$/],
 });
 const mediaHost = process.env.NEXT_PUBLIC_MEDIA_HOST;
 const nextConfig: NextConfig = {
@@ -40,11 +49,13 @@ const nextConfig: NextConfig = {
     },
   ],
 };
-export default withSentryConfig(withSerwist(withBotId(withNextIntl(nextConfig))), {
-  org: process.env.SENTRY_ORG,
-  project: process.env.SENTRY_PROJECT,
-  silent: true,
-  telemetry: false,
-  disableLogger: true,
-  widenClientFileUpload: true,
-});
+export default withSerwist(
+  withSentryConfig(withBotId(withNextIntl(nextConfig)), {
+    org: process.env.SENTRY_ORG,
+    project: process.env.SENTRY_PROJECT,
+    silent: true,
+    telemetry: false,
+    disableLogger: true,
+    widenClientFileUpload: true,
+  }),
+);
