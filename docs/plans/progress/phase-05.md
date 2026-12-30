@@ -733,3 +733,80 @@ editor/screen components.
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 130 files/635 tests; `pnpm
 test:int` 80 files/477 tests; `pnpm build` clean, `/admin/content` compiling as a real route.
+
+## Task 22 — Settings: store, currencies, zones, warehouses, payment methods, staff, notifications (D10) (HRN-156) — DONE
+
+Commit: `d4aa579`
+
+The `currency/refresh-requested` Inngest event and the cron+event trigger on
+`currencyRefreshRates` were already wired up by an earlier phase — the plan's "Modify
+`src/lib/inngest/events.ts`/`currency-refresh-rates.ts`" step was a no-op, confirmed by reading
+both files before touching them. `SELF_ROLE_CHANGE` and `LAST_ADMIN` were already present in
+`ERROR_CODES` (`src/lib/errors.ts`), seeded for this exact task. Followed the established `z.enum()`
+(not `z.nativeEnum()`) convention for every Prisma-enum field and the `z.string().trim().toLowerCase().max(254).pipe(z.email())`
+convention (matching `features/auth/schemas.ts`'s magic-link schema) for the staff-invite email field.
+
+Two real gaps in shared test infrastructure, not in the admin feature code, found by running the
+plan's own test draft and reading the failure rather than assuming the draft was correct:
+
+1. `tests/integration/admin-ctx.ts`'s `vi.mock('@/lib/auth', ...)` exported only `auth`, never
+   `signIn` — the first task whose admin action (`adminUpsertStaffUser`, sending a magic-link
+   invite) calls the real `signIn` from `@/lib/auth`. Fixed by adding a `signIn: vi.fn(async () =>
+   undefined)` stub to that shared mock.
+2. `seedStaff()` used `db.user.create`, not `upsert`, so a test calling it a second time within one
+   test body (as this task's own draft does, to grab a second `admin` user) hit a unique-constraint
+   violation on email. Fixed by switching `mk()` to `db.user.upsert({ where: { email }, create:
+   ..., update: {} })` — safe for every existing caller since the first call's data is unchanged.
+
+A third, subtler issue surfaced only when running the *full* `pnpm test:int` suite (not just this
+file): `ExchangeRate`, `PaymentMethodConfig`, `Warehouse` and `DeliveryZone` are reference tables
+kept across tests (`tests/integration/truncate.ts`), so this file's own mutations of them (KES
+override, disabling `COD`, a new Hargeisa zone/warehouse) leaked into later test files in the same
+`pnpm test:int` run — `tests/integration/payments/registry.test.ts` (assumes `COD` enabled) failed
+nondeterministically depending on file order. Fixed with an `afterAll` that mirrors the existing
+convention in `tests/integration/currency/refresh-rates.test.ts`: re-run `seedReference()`, delete
+the zone/warehouse rows this file added, and — since `seedReference()`'s payment-method upsert
+never touches `minUsdCents`/`maxUsdCents` (not in the fixture) — explicitly reset `COD`'s min/max
+back to `null`. Verified by running the full integration suite three times in a row with no
+failures.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 130 files/635 tests; `pnpm
+test:int` 81 files/483 tests (run 3× to confirm no cross-file pollution); `pnpm build` clean,
+`/admin/settings` compiling as a real route.
+
+## Task 23 — Reports: CSV export to storage with a signed URL, plus table previews (D12) (HRN-157) — DONE
+
+Commit: `5a2ccfe`
+
+Verified the real `Order`/`OrderItem`/`Payment`/`Refund` field names (`contactName`, `contactPhone`,
+`totalMinor`, `lineTotalUsdCents`, `Refund.status`/`amountUsdCents`) and `getStorage()`'s
+`put`/`presignDownload`/`get` signatures against the real `ObjectStorage` port before implementing
+— all matched the plan's draft exactly, including the `FakeStorage` test convention
+(`/__fake/download/` URL prefix, confirmed from `tests/fakes/fake-storage.ts`).
+
+The plan's own draft test called `createOrder('DELIVERED', {...})` and `createOrder('DELIVERED', {
+items: [{ sku: 'A-1', productName: 'Alpha', ... }] })` — both wrong against the real factory, which
+takes one options object (`status` as a field, not a positional arg) and whose `items` entries take
+`variantId` (resolved from a real `ProductVariant`), never a bare `sku`/`productName`. Fixed by
+creating real products via `createProduct({ variants: [{ sku: 'A-1', ... }] })` and looking up the
+variant id before building `items`.
+
+Two real bugs caught by `tsc`/`next build`, not by the test runner:
+
+1. `reports.ts`'s `orderWhere` object was written `as const`, which turned
+   `status: { in: [...REVENUE_STATUSES] } }`'s array into a readonly tuple — Prisma's `OrderWhereInput`
+   requires a mutable `OrderStatus[]`, and the resulting type-check failure cascaded into every
+   `findMany` call that used `orderWhere`, losing its `select` typing entirely (`_count`, `payments`,
+   `variant` all reported as missing). Fixed by dropping `as const`.
+2. `pnpm build` failed outright: `ReportPanel.tsx` (a client component) imported `REPORT_COLUMNS`/
+   `REPORT_LABELS`/`ReportKey` from `reports.ts` — the same module that imports `getStorage()`,
+   which transitively imports the Anthropic SDK, which imports `node:path` (not bundleable for the
+   client). Fixed by moving `ReportKey`/`REPORT_COLUMNS`/`REPORT_LABELS` into the already-client-safe
+   `reports-schemas.ts` (zod only, no server imports) and pointing `ReportPanel.tsx` there directly,
+   keeping `reports.ts` (db + storage) strictly server-only. `bg-surface-2` in the plan's own
+   `ReportPanel` draft doesn't exist as a token either; used the established `bg-soft dark:bg-night-3`
+   convention instead (same one used for row hover in `PromotionEditor.tsx`).
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 132 files/643 tests; `pnpm
+test:int` 83 files/494 tests; `pnpm build` clean, `/admin/reports` compiling as a real (non-bloated)
+client route.
