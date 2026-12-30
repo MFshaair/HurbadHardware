@@ -633,3 +633,35 @@ Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 125 files/61
 test:int` 75 files/455 tests (including the pre-existing `deletion.test.ts` re-verified against the
 `scrubUser` refactor); `pnpm build` clean, `/admin/customers` and `/admin/customers/[id]` both
 compiling as real routes.
+
+## Task 18 — Coupons admin (D7, K4) (HRN-152) — DONE
+
+Commit: `a6f2d07`
+
+`src/features/coupons/schemas.ts` didn't exist — the plan's "Files" section said to append to it
+as if it did, but only `service.ts`, `rules.ts` and `index.ts` exist in that feature folder;
+created it fresh with the usual `z.cuid2()`/literal-`z.enum([...])` conventions instead of the
+plan's `z.string().trim().min(1)`/`z.nativeEnum(CouponType)`.
+
+The one real implementation bug, caught immediately by the first test run rather than by
+`typecheck` (Prisma's relation input types are structurally compatible either way, so TypeScript
+can't catch this one): Prisma's implicit many-to-many relations do not accept a `set` operation on
+`create` — there is nothing yet to replace, so Prisma's generated create-input type simply has no
+`set` key, only `create`/`connectOrCreate`/`connect`. The plan's draft `upsertCoupon` built one
+`data` object with `categories: { set: ... }` (same for `brands`/`products`) and reused it for both
+`db.coupon.create` and `db.coupon.update`, which failed every create call with `PrismaClient
+ValidationError: Unknown argument 'set'`. Fixed by splitting the scalar fields from the relation
+fields and building two different relation shapes: `connect` for `create`, `set` for `update` (the
+real semantic difference — `set` replaces the whole relation list, which only makes sense once a
+list already exists to replace).
+
+Everything else matched the plan's draft closely — `describeValue`'s PERCENT/FIXED/FREE_SHIPPING
+formatting, the scope-count summary ("Entire catalog" vs "N cat · N brand · N product"), and the
+editor's three `MultiPicker` fieldsets all needed no logic changes, only the usual design-token
+swap. `truncateAll()` wipes `Category` (not on its keep-list, confirmed again from Task 7 onward),
+so the plan's own "normalises the code" test needed a real category created inline rather than
+`db.category.findFirstOrThrow()` against an empty table.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 127 files/623 tests; `pnpm
+test:int` 76 files/459 tests; `pnpm build` clean, `/admin/coupons` and `/admin/coupons/[id]` both
+compiling as real routes.
