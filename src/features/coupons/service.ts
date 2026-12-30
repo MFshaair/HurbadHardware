@@ -3,6 +3,7 @@ import { db, type DbClient } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import type { PricingCouponInput } from '@/features/pricing';
 import { validateCouponRules, type CouponLike, type CouponLineInput } from './rules';
+import type { UpsertCouponInput } from './schemas';
 
 const COUPON_INCLUDE = {
   categories: { select: { id: true } },
@@ -103,4 +104,59 @@ export async function releaseRedemption(tx: Prisma.TransactionClient, couponId: 
     UPDATE "Coupon"
        SET "redemptionCount" = GREATEST(0, "redemptionCount" - 1), "updatedAt" = NOW()
      WHERE "id" = ${couponId}`;
+}
+
+export async function upsertCoupon(input: UpsertCouponInput) {
+  const before = input.id
+    ? await db.coupon.findUnique({
+        where: { id: input.id },
+        include: { categories: true, brands: true, products: true },
+      })
+    : null;
+  if (input.id && !before) throw new AppError('NOT_FOUND', 'Coupon not found', undefined, 404);
+
+  const scalarData = {
+    code: input.code,
+    type: input.type,
+    valueBps: input.type === 'PERCENT' ? input.valueBps : null,
+    valueUsdCents: input.type === 'FIXED' ? input.valueUsdCents : null,
+    maxDiscountUsdCents: input.type === 'PERCENT' ? input.maxDiscountUsdCents : null,
+    minSubtotalUsdCents: input.minSubtotalUsdCents,
+    firstOrderOnly: input.firstOrderOnly,
+    perUserLimit: input.perUserLimit,
+    globalLimit: input.globalLimit,
+    startsAt: input.startsAt ? new Date(input.startsAt) : null,
+    endsAt: input.endsAt ? new Date(input.endsAt) : null,
+    isActive: input.isActive,
+  };
+  // Prisma's implicit many-to-many relations don't accept `set` on create (there's nothing to
+  // replace yet) — only `update` does. `connect` is the create-time equivalent.
+  const after = before
+    ? await db.coupon.update({
+        where: { id: before.id },
+        data: {
+          ...scalarData,
+          categories: { set: input.categoryIds.map((id) => ({ id })) },
+          brands: { set: input.brandIds.map((id) => ({ id })) },
+          products: { set: input.productIds.map((id) => ({ id })) },
+        },
+        include: { categories: true, brands: true, products: true },
+      })
+    : await db.coupon.create({
+        data: {
+          ...scalarData,
+          categories: { connect: input.categoryIds.map((id) => ({ id })) },
+          brands: { connect: input.brandIds.map((id) => ({ id })) },
+          products: { connect: input.productIds.map((id) => ({ id })) },
+        },
+        include: { categories: true, brands: true, products: true },
+      });
+  return { before, after };
+}
+
+export async function setCouponActive(couponId: string, isActive: boolean) {
+  const before = await db.coupon.findUnique({ where: { id: couponId }, select: { isActive: true } });
+  if (!before) throw new AppError('NOT_FOUND', 'Coupon not found', undefined, 404);
+  await db.coupon.update({ where: { id: couponId }, data: { isActive } });
+  return { before: before.isActive, after: isActive };
 }
