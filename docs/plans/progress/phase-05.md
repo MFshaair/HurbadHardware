@@ -559,3 +559,34 @@ to not-yet-built admin routes; Next.js doesn't validate a dynamic route's existe
 
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 122 files/607 tests; `pnpm
 test:int` 74 files/451 tests; `pnpm build` clean, `/admin/orders/[id]` compiling as a real route.
+
+## Task 16 — Packing slip print view (D5) (HRN-150) — DONE
+
+Commit: `6a4d1c8`
+
+One real structural finding, more significant than a usual field/import mismatch: the plan's own
+comment on the packing slip's nested `layout.tsx` says "Bare layout: the packing slip must not
+inherit the admin sidebar or topbar" — but that is not something a nested layout can do in the
+Next.js App Router. A child route is always rendered *inside* its parent layout's own JSX, never
+in its place; `AdminLayout` (`src/app/admin/layout.tsx`, from Task 2) unconditionally renders
+`<AdminSidebar>`/`<AdminTopbar>`/`<AdminShortcuts>` around `{children}` for every route under
+`/admin`, including this one, so no amount of code in the packing-slip's own `layout.tsx` could
+ever suppress them — there is nothing for it to override from inside the `{children}` slot it
+owns. Confirmed this by reading `AdminLayout`'s real source rather than trusting the plan's
+comment. Fixed at the real point of control: `AdminLayout` itself now wraps its sidebar, topbar
+and shortcuts each in a `print:hidden` div (and its `<main>` gets `print:p-0`), so *any* page
+under `/admin` prints its own content only — not just the packing slip, which happens to be the
+first page in this admin to actually need it. The packing-slip's own `layout.tsx` still exists,
+now correctly scoped to only bringing in `print.css` (the `@page` rule) and a bare white canvas
+for on-screen use, with its comment corrected to describe what it actually does.
+
+Everything else — `PackingSlip`'s address/pickup-location rendering, the item table with serial
+numbers or an underscore placeholder, `PrintButton`'s click/auto-print behaviour — matched the
+plan's draft exactly, needing only the usual `AdminOrderDetailDTO`-shaped test fixture (already
+confirmed compatible with Task 15's real DTO). Per the plan's own instruction, `getSetting('store
+.name', ...)` (Task 22) is not available yet, so the page inlines the literal `'Hurbad Hardware'`
+fallback directly, to be replaced once that task lands.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 125 files/617 tests; `pnpm
+test:int` 74 files/451 tests; `pnpm build` clean, `/admin/orders/[id]/packing-slip` compiling as a
+real route.
