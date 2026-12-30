@@ -7,6 +7,7 @@ import { NextIntlClientProvider, hasLocale } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { Toaster } from 'sonner';
 import { BotIdClient } from '@/components/forms/bot-id-client';
+import { InstallPrompt } from '@/components/install-prompt';
 import { env } from '@/lib/env';
 import { StoreProvider } from '@/components/layout/store-context';
 import { ThemeProvider } from '@/components/providers/theme-provider';
@@ -58,6 +59,7 @@ export default async function LocaleLayout({
             >
               {children}
               <Toaster position="top-center" richColors />
+              <InstallPrompt />
             </StoreProvider>
           </NextIntlClientProvider>
         </ThemeProvider>
