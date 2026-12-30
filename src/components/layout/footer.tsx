@@ -38,7 +38,7 @@ export async function Footer({
         { href: '/track', name: t('trackOrder') },
         { href: '/pages/shipping', name: t('shipping') },
         { href: '/pages/warranty', name: t('warranty') },
-        { href: '/pages/contact', name: t('contact') },
+        { href: '/contact', name: t('contact') },
       ],
     },
     {

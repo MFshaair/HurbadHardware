@@ -3,6 +3,7 @@ import { Resend } from 'resend';
 import type { NotificationChannel } from '@prisma/client';
 import { env } from '@/lib/env';
 import { AppError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
 import type { MessageChannel, OutboundMessage, SendResult } from '../ports';
 import { TEMPLATES } from '../templates';
 
@@ -45,6 +46,13 @@ export async function sendPlainEmail(
   text: string,
   replyTo?: string,
 ): Promise<void> {
+  // Same fake-mode bypass getMessageChannel() gives the templated system: no RESEND_API_KEY is
+  // configured outside live mode, and this function (unlike ResendEmailChannel) isn't selected
+  // through that factory, so it needs its own guard against actually hitting the network.
+  if (env.PROVIDER_MODE === 'fake') {
+    logger.info('fake sendPlainEmail', { to, subject });
+    return;
+  }
   const { error } = await resend().emails.send({
     from: env.EMAIL_FROM,
     to,

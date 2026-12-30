@@ -20,7 +20,7 @@ export default async function AuthLayout({
           <Logo height={28} />
         </Link>
         <div className="flex items-center gap-5">
-          <Link href="/pages/contact" className="hidden text-sm font-medium sm:block">
+          <Link href="/contact" className="hidden text-sm font-medium sm:block">
             {t('needHelp')}
           </Link>
           <LocaleSwitcher />

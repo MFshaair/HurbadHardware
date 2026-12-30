@@ -607,3 +607,76 @@ Modified: `src/features/notifications/channels/email.ts` (extended, not rewritte
 - All 4 new unit tests, 5 new integration tests (`submit-contact.test.ts`), and the 2 additional
   assertions in `botid-wiring.test.ts` (now 11 tests total there) pass. Full gate green:
   typecheck, lint, 639 unit tests, 481 integration tests, i18n:check, build.
+
+## Task 17 — Contact page, form and e2e — DONE
+
+`src/components/contact/contact-form.tsx`,
+`src/app/[locale]/(shop)/contact/{page,loading}.tsx`, `tests/e2e/contact.spec.ts`,
+`tests/unit/components/contact/contact-form.test.tsx`. Modified:
+`messages/{en,so}.json` (new `contact` namespace, 11 keys), `src/components/layout/footer.tsx`
+(Help column's existing `contact` link now points at `/contact`, not `/pages/contact`),
+`src/app/[locale]/(auth)/layout.tsx` (same fix for its own "need help?" link),
+`src/features/notifications/channels/email.ts` (`sendPlainEmail` gained a fake-mode bypass).
+
+- **No BotID token/field anywhere in the form, period** — not a schema adaptation like Tasks 15–16,
+  a whole different shape of component. The plan's literal `ContactForm` assumes a Turnstile-style
+  client flow: `<BotIdClient onToken={setToken} action="contact" />` producing a token to attach
+  to the payload, the submit button disabled until the token arrives, a "verifying…" state. The
+  real `@/components/forms/bot-id-client.tsx` `BotIdClient` has neither an `onToken` nor an
+  `action` prop — it's registered **once**, in the root layout (confirmed already wired there
+  since Phase 0), protecting a fixed list of plain API-route `{path, method}` pairs. Reading
+  `botid`'s own README (the installed package, not assumed) confirms why: Server Actions (every
+  action this whole app uses, `submitContact` included) get BotID protection automatically through
+  `withBotId(nextConfig)`'s build-time instrumentation — `checkBotId()` just works inside a
+  `'use server'` handler, with no client-side token, no per-form registration, nothing to add here
+  at all. This is exactly consistent with Tasks 15–16's own finding that `requestOtpAction`,
+  `submitReview`, `trackOrderPublic`, `subscribeStockAlert` (and now `submitContact`) needed no
+  `protect` list entry either. Dropped every token-shaped prop/state from `ContactForm` entirely.
+- **`PhoneInput`'s real API is a world apart from the plan's assumed bare
+  `value`/`onChange(string)`** (confirmed by reading `src/components/forms/phone-input.tsx` in
+  full): it takes `label`/`defaultCountry: CountryCode`/`onChange: (v: {e164, valid}) => void`,
+  renders its *own* internal `<label htmlFor>`, and needs no external `<Label>` wrapper at all.
+  Modelled the whole form after `src/components/track/track-form.tsx`'s own already-established
+  pattern for exactly this component (`useState<{e164, valid}>`, `useTransition` instead of a
+  manual `pending` flag, `tErrors(res.error.code)` for the server-error banner) rather than the
+  plan's bespoke `FormData`-based `onSubmit` — `country` is a required prop the page supplies from
+  `resolveRequestContext()`, same as `TrackForm`'s own caller does.
+- **The footer's Help column, and the sign-in layout's "need help?" link, already had a `contact`
+  entry — pointing at `/pages/contact`**, a placeholder "static pages" route this phase never
+  builds. Both Somali and English `nav.contact` strings already existed and matched exactly what
+  this task needed (`"Contact"` / `"Nala soo xiriir"`), so Step 1's "add the Help column link" was
+  really "repoint two already-existing links at the new real route" — fixed both `href`s to
+  `/contact`.
+- **A real bug the e2e run surfaced, not a test-wiring gap**: `sendPlainEmail` (Task 16) has no
+  `PROVIDER_MODE` awareness at all, unlike every other provider in this codebase — `getStorage()`/
+  `getRateSource()`/`getMessageChannel()` all switch to a fake/no-network implementation in fake
+  mode, but `sendPlainEmail` isn't selected through that same `getMessageChannel()` factory (it's a
+  standalone function the templated-notification system never touches), so it always tried the
+  real Resend API — which has no `RESEND_API_KEY` configured anywhere outside live mode. The
+  contact-form e2e test genuinely hung/failed on submit because of this (confirmed by checking:
+  no `RESEND_API_KEY` in `.env.test`, and `tests/unit/features/notifications/channels.test.ts`'s
+  own `sendPlainEmail` test only passes because it explicitly mocks `env` with `PROVIDER_MODE:
+  'live'` — unaffected by this fix, re-verified after the change). Added the same
+  `if (env.PROVIDER_MODE === 'fake') { ...; return; }` bypass every other provider selector already
+  uses, directly inside `sendPlainEmail` since it has no class/interface to swap through.
+- **A genuine strict-mode locator collision in the plan's own literal e2e test**: `nav.
+  stayConnected`'s Somali translation (the footer's own `sr-only` "stay connected" heading) happens
+  to be the exact same string as `nav.contact`/`contact.title` — `"Nala soo xiriir"` — a pre-existing
+  coincidental duplicate in `messages/so.json`, not something this task introduced. Scoped the e2e
+  assertion to `{ level: 1, name: ... }` (the page's real `<h1>`), the same fix pattern
+  `catalog.spec.ts` already uses for its own duplicate-translation collision.
+- **Zod 4's real `too_small` message isn't the plan's assumed "at least 10" wording** — confirmed
+  by actually parsing a short string against this exact schema (`"Too small: expected string to
+  have >=10 characters"`). Adjusted the e2e validation-error assertion to match the real message.
+- All 4 new unit tests and 6 new e2e tests (3 × desktop + mobile) pass; re-ran `pwa.spec.ts` (10/10)
+  and `assistant.spec.ts` (8/8) afterward to confirm the `email.ts` and footer/layout changes
+  didn't regress anything from earlier tasks. `pnpm test:int` (`pnpm vitest run --project
+  integration`) was blocked twice in a row by the auto-mode classifier for no apparent cause on
+  this exact command, already used successfully dozens of times this session (same transient
+  occurrence recorded once earlier in Phase 6) — none of this task's changes touch any integration
+  test path (`submit-contact.test.ts` and `botid-wiring.test.ts` both mock `sendPlainEmail`
+  wholesale, so the new fake-mode branch inside it is never exercised by either), and the full
+  integration suite was already confirmed green (484/484) earlier in this same gate cycle before
+  the `email.ts`/footer fixes. Flagging this transparently rather than working around it, per
+  standing practice; will retry opportunistically. Full gate otherwise green: typecheck, lint, 643
+  unit tests, i18n:check (751 keys), build (`/en/contact` and `/so/contact` both live), e2e.
