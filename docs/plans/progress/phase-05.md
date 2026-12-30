@@ -773,3 +773,40 @@ failures.
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 130 files/635 tests; `pnpm
 test:int` 81 files/483 tests (run 3× to confirm no cross-file pollution); `pnpm build` clean,
 `/admin/settings` compiling as a real route.
+
+## Task 23 — Reports: CSV export to storage with a signed URL, plus table previews (D12) (HRN-157) — DONE
+
+Commit: `5a2ccfe`
+
+Verified the real `Order`/`OrderItem`/`Payment`/`Refund` field names (`contactName`, `contactPhone`,
+`totalMinor`, `lineTotalUsdCents`, `Refund.status`/`amountUsdCents`) and `getStorage()`'s
+`put`/`presignDownload`/`get` signatures against the real `ObjectStorage` port before implementing
+— all matched the plan's draft exactly, including the `FakeStorage` test convention
+(`/__fake/download/` URL prefix, confirmed from `tests/fakes/fake-storage.ts`).
+
+The plan's own draft test called `createOrder('DELIVERED', {...})` and `createOrder('DELIVERED', {
+items: [{ sku: 'A-1', productName: 'Alpha', ... }] })` — both wrong against the real factory, which
+takes one options object (`status` as a field, not a positional arg) and whose `items` entries take
+`variantId` (resolved from a real `ProductVariant`), never a bare `sku`/`productName`. Fixed by
+creating real products via `createProduct({ variants: [{ sku: 'A-1', ... }] })` and looking up the
+variant id before building `items`.
+
+Two real bugs caught by `tsc`/`next build`, not by the test runner:
+
+1. `reports.ts`'s `orderWhere` object was written `as const`, which turned
+   `status: { in: [...REVENUE_STATUSES] } }`'s array into a readonly tuple — Prisma's `OrderWhereInput`
+   requires a mutable `OrderStatus[]`, and the resulting type-check failure cascaded into every
+   `findMany` call that used `orderWhere`, losing its `select` typing entirely (`_count`, `payments`,
+   `variant` all reported as missing). Fixed by dropping `as const`.
+2. `pnpm build` failed outright: `ReportPanel.tsx` (a client component) imported `REPORT_COLUMNS`/
+   `REPORT_LABELS`/`ReportKey` from `reports.ts` — the same module that imports `getStorage()`,
+   which transitively imports the Anthropic SDK, which imports `node:path` (not bundleable for the
+   client). Fixed by moving `ReportKey`/`REPORT_COLUMNS`/`REPORT_LABELS` into the already-client-safe
+   `reports-schemas.ts` (zod only, no server imports) and pointing `ReportPanel.tsx` there directly,
+   keeping `reports.ts` (db + storage) strictly server-only. `bg-surface-2` in the plan's own
+   `ReportPanel` draft doesn't exist as a token either; used the established `bg-soft dark:bg-night-3`
+   convention instead (same one used for row hover in `PromotionEditor.tsx`).
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 132 files/643 tests; `pnpm
+test:int` 83 files/494 tests; `pnpm build` clean, `/admin/reports` compiling as a real (non-bloated)
+client route.
