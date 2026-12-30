@@ -39,3 +39,23 @@ export const requestPhoneChangeSchema = z.object({ phone: z.string().trim().min(
 export const confirmPhoneChangeSchema = requestPhoneChangeSchema.extend({
   code: z.string().trim().length(6),
 });
+
+export const adminListCustomersSchema = z.object({
+  q: z.string().trim().max(80).optional(),
+  country: z.enum(['SO', 'KE', 'ET', 'DJ', 'UG']).optional(),
+  blocked: z.enum(['1', '0']).optional(),
+  page: z.number().int().min(1).default(1),
+});
+export type AdminListCustomersInput = z.infer<typeof adminListCustomersSchema>;
+
+export const blockCustomerSchema = z.object({
+  userId: z.cuid2(),
+  isBlocked: z.boolean(),
+  reason: z.string().trim().max(300).nullable(),
+});
+export const addCustomerNoteSchema = z.object({
+  userId: z.cuid2(),
+  body: z.string().trim().min(1).max(2000),
+});
+export const exportCustomerSchema = z.object({ userId: z.cuid2() });
+export const scrubCustomerSchema = z.object({ userId: z.cuid2() });
