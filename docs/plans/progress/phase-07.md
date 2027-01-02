@@ -64,3 +64,10 @@ started).
 Verification: `pnpm exec vitest run tests/unit/phase7-prereqs.test.ts --project unit` 35/35 pass;
 `pnpm typecheck && pnpm lint && pnpm test:unit` clean, 139 files/713 tests (includes Worker A's
 Phase 6 additions merged in before this task started).
+
+**Update**: shortly after this task's own commit, Worker A pushed Phase 6's Task 24 (phase gate) —
+Phase 6 is now fully complete (`docs/plans/progress/phase-06.md`: "ALL 24 TASKS DONE"). Merged that
+in (one `package.json` conflict — both phases added new script entries in the same spot; kept both
+sets, no lockfile change, no `pnpm install` needed), re-ran the full gate clean (139 files/713
+tests), and pushed. Phase 7 proceeds with both a verified-complete Phase 6 and this task's own
+prerequisite check satisfied.
