@@ -35,6 +35,7 @@
     "check:loading": "tsx scripts/check-loading.ts",
     "check:caching": "tsx scripts/check-caching.ts",
     "check:fonts": "tsx scripts/check-fonts.ts",
+    "check:perf": "pnpm check:images && pnpm check:loading && pnpm check:caching && pnpm check:fonts && pnpm check:bundle",
     "check:secrets": "tsx scripts/check-secrets.ts",
     "check:sql": "tsx scripts/check-sql.ts",
     "check:audit": "tsx scripts/check-audit.ts",
