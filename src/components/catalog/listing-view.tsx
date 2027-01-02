@@ -50,6 +50,10 @@ export async function ListingView({
             />
           ) : (
             <>
+              {/* Phase 7 Task 13 (Lighthouse): the category/search/brand heading is an <h1>, and
+                  `ProductGrid`'s own cards are <h3> — this sr-only <h2> keeps the heading order
+                  sequential for assistive tech without adding a second visible section title. */}
+              <h2 className="sr-only">{t('productsHeading')}</h2>
               <ProductGrid products={listing.items} />
               <CatalogPagination
                 page={listing.page}

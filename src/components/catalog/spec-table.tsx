@@ -15,7 +15,11 @@ export async function SpecTable({
     <div className="flex flex-col gap-6">
       {groups.map((group) => (
         <section key={group.group} className="flex flex-col gap-2">
-          <h3 className="font-display text-base font-semibold text-foreground">{group.group}</h3>
+          {/* Phase 7 Task 13 (Lighthouse heading-order): this is the first heading inside its
+              own Radix Tabs panel, directly under the product page's own <h1> — an <h3> here
+              skipped a level (Radix unmounts inactive tab panels, so only the active tab's
+              heading is ever in the DOM at once). */}
+          <h2 className="font-display text-base font-semibold text-foreground">{group.group}</h2>
           <table className="w-full border-collapse text-sm">
             <caption className="sr-only">{t('specifications')}</caption>
             <tbody>

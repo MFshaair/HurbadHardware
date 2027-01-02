@@ -4,7 +4,14 @@
       "url": ["/en", "/en/c/smartphones", "/en/p/samsung-galaxy-s25-256gb"],
       "numberOfRuns": 3,
       "settings": {
-        "preset": "mobile",
+        "formFactor": "mobile",
+        "screenEmulation": {
+          "mobile": true,
+          "width": 412,
+          "height": 823,
+          "deviceScaleFactor": 1.75,
+          "disabled": false
+        },
         "budgetsPath": "./lighthouse-budgets.json",
         "skipAudits": ["uses-http2"]
       }

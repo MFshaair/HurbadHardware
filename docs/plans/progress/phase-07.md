@@ -559,3 +559,80 @@ Verification: `pnpm exec vitest run tests/unit/lighthouse-config.test.ts --proje
 lhci-gate.ts .lighthouseci` exits 0 with "no assertion results" when the directory doesn't exist yet
 (smoke-tested); CI YAML re-parsed with `yaml.safe_load` after the edit; `pnpm typecheck && pnpm
 lint && pnpm format:check` clean; `pnpm test:unit` 146 files/777 tests.
+
+## Task 13 — Measure-fix loop until the budget is met — DONE (budget not fully met — see below)
+
+Worker B's assignment (supervisor split: 7.01–7.11 Worker B, 7.12–7.23 this worker; Task 12 was
+already done by Worker B by the time this worker started, so this task begins the assigned block).
+
+Full log: `docs/plans/progress/lighthouse.md`. Two real, adaptation-worthy plan inaccuracies found
+before any baseline run was possible:
+
+1. **The plan's own `APP_ENV=production PROVIDER_MODE=fake` method doesn't run against this
+   codebase** — `scripts/check-env.ts`'s prebuild guard requires a real Sentry DSN, real Google
+   OAuth credentials and `PROVIDER_MODE=live` whenever `APP_ENV=production`, none of which are
+   about to be faked for a bundle-size measurement. `next build` already produces the full
+   production-optimized bundle regardless of `APP_ENV`'s own string value (that only gates runtime
+   validation strictness and the Sentry environment tag) — used `.env.test` instead.
+2. **`.lighthouserc.json`'s `collect.settings.preset: "mobile"` is not a real Lighthouse CLI
+   choice** (confirmed against the installed `lighthouse@12.6.1`'s own `--help`: only
+   `"perf"`/`"experimental"`/`"desktop"`), and made `pnpm lhci` fail outright before any
+   measurement at all. Fixed to `formFactor: "mobile"` + an explicit `screenEmulation` object
+   matching Lighthouse's own real mobile defaults; `tests/unit/lighthouse-config.test.ts` updated
+   to match. Also: `collect.url`'s relative paths only resolve against a server lhci starts itself
+   or a CI preview URL (exactly how the `lighthouse` CI job already passes them) — running against
+   an already-started local server needs `--collect.url=http://localhost:3000/...` overrides, the
+   same absolute-URL pattern that job already uses.
+
+**Two real, fixed findings** (full detail and every round's numbers in `lighthouse.md`):
+
+- **Round 1**: `CompareDrawer` and `MobileNav`, despite being `next/dynamic`-wrapped since Phase 6's
+  follow-up, were still shipping `framer-motion` + `@radix-ui/react-accordion`/`react-collapsible`
+  (51.7 kB, 88% flagged `unused-javascript` by Lighthouse) on *every single page* — confirmed by
+  curling the real HTML and finding a genuine `<script async>` tag for that chunk. Root cause: an
+  unconditional `dynamic()` rendered from a Server Component is still reached during SSR with the
+  default `ssr: true`, so Next still needs the chunk for immediate hydration — the exact pitfall
+  already found and fixed for `FilterSheet` in Phase 6's follow-up, just not caught for these two
+  at the time, because `check:bundle`'s own manifest-based methodology has a blind spot here too
+  (it didn't count this chunk either before or after the fix — confirmed it gives an unchanged
+  number both ways, a real gap in that tool worth a future task, not fixed here since it's a
+  different script's methodology, not this task's own scope). Fixed both the same way as
+  `FilterSheet`: gate the lazy import behind real client state, not just an unconditional
+  `dynamic()` wrapper. Saved ~72 kB of real, Lighthouse-measured script weight on every page.
+- **Round 2**: `heading-order` accessibility audit failing (0.98–0.99, not the required 1.0) on the
+  category and product pages — a real, pre-existing bug, nothing to do with this phase's other
+  work. Category: `ProductGrid`'s `<h3>` card titles sat directly under the category page's own
+  `<h1>` with no `<h2>` in between; fixed with a new sr-only `<h2>` in `listing-view.tsx` (shared
+  by category/search/brand). Product: `spec-table.tsx`'s group heading, and (same structural issue,
+  fixed together since they're siblings of the same kind even though this run's default tab didn't
+  surface them individually) `review-list.tsx`'s and `write-review-form.tsx`'s headings, are each
+  the first heading inside their own Radix Tabs panel — which unmounts inactive panels — directly
+  under the page's `<h1>`; all three bumped `<h3>` → `<h2>`. Accessibility now 1.00 on all three
+  gated pages (confirmed in the very same re-run that also showed performance and TBT now passing
+  everywhere, likely incidental CPU-throttling noise around an already-fixed value rather than
+  anything this round touched).
+
+**Budget not fully met.** Current state (`lighthouse.md`'s own table has the exact numbers):
+script-size fails on all three routes (+47/+50/+122 kB) and LCP fails on all three (+43 ms to
++1546 ms); CLS, TBT and TTFB all pass everywhere; accessibility is 1.00 everywhere. Every one of
+the plan's six sanctioned remedy categories was checked against this app's real, measured state —
+five are already satisfied (LCP image priority/sizes N/A since the actual LCP element is text, not
+an image; CLS well under budget; TBT now passing; TTFB well under budget; fonts already
+self-hosted with `display: swap`) and the sixth (script bytes) had exactly one real, non-Sentry,
+actionable finding, which Round 1 fixed. What's left is the one lever Phase 6's own progress note
+already flagged and declined to act on without an explicit call: Sentry's client SDK. Ran a
+diagnostic (blanked `instrumentation-client.ts`, measured, reverted immediately — never committed)
+to replace guesswork with real numbers: **removing it entirely is not, by itself, sufficient to
+close the script-size budget on any of the three routes** (home would still be 23 kB over; category
+26 kB; product 100 kB) — it would close home's LCP and meaningfully help product's (−318 ms), but
+the remaining gap is next-intl, sonner + `@radix-ui/react-slot`, `clsx`/`tailwind-merge`, and
+(product only) its own feature code — the same hard floor Phase 6 already documented, none of it
+removable under this task's "no new library/pattern" constraint. Escalating this to the supervisor
+with these exact numbers rather than deciding unilaterally (it's a real observability/performance
+trade-off, explicitly deferred to "a future phase's explicit call" by the phase that found it) —
+continuing with Task 14 onward in the meantime rather than blocking on an answer.
+
+Verification: `pnpm typecheck && pnpm lint && pnpm i18n:check && pnpm test:unit && pnpm test:int`
+— 146 unit files/778 tests, 91 integration files/570 tests, 752 i18n keys, all clean. `pnpm build`
+clean. `pnpm check:loading` 0. `pnpm check:bundle` still FAIL (hard gate; exact numbers above and
+in `lighthouse.md`).

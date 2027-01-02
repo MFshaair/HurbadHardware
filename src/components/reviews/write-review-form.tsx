@@ -68,7 +68,8 @@ export function WriteReviewForm({ productId, onSubmitted }: { productId: string;
       className="space-y-4 rounded-lg border border-hairline bg-card p-5 dark:border-hairline-dark"
       noValidate
     >
-      <h3 className="font-display text-lg font-bold">{t('writeTitle')}</h3>
+      {/* Phase 7 Task 13 (Lighthouse heading-order): same reasoning as spec-table.tsx. */}
+      <h2 className="font-display text-lg font-bold">{t('writeTitle')}</h2>
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">{t('rating')}</legend>
         <div role="radiogroup" aria-label={t('rating')} className="flex gap-1">

@@ -1,12 +1,24 @@
+'use client';
+
 import dynamic from 'next/dynamic';
+import { useCompare } from './compare-store';
 
 /**
- * `framer-motion` (~11 kB gzipped of its own — Task 19/24, 01-product-spec.md §6's 180 kB
- * budget) was loading unconditionally on every single page via the shop layout's always-mounted
- * `<CompareDrawer />`, even though its own render returns nothing at all until the visitor has
- * actually added something to compare — the overwhelming majority of page loads. Splitting it
- * into its own lazily-fetched chunk keeps that cost off the initial bundle for everyone who never
- * uses compare, while `ssr: true` (the default) still lets it render correctly once a visitor
- * does add an item, same as the product page's gallery and reviews/questions tabs already do.
+ * `framer-motion` (Task 19/24, 01-product-spec.md §6's 180 kB budget) was still loading on every
+ * single page despite the `next/dynamic` wrapper below: an unconditional `dynamic()` rendered from
+ * a Server Component (the shop layout, here) is still reached during SSR and needs its chunk for
+ * immediate hydration, the same real pitfall already found and fixed for `FilterSheet` (Phase 6
+ * follow-up) — confirmed again here by curling the real HTML response and finding a genuine
+ * `<script async src=".../227-*.js">` tag referencing the framer-motion/Accordion shared chunk on
+ * every page, and Lighthouse's `unused-javascript` audit flagging ~46 kB of it as 88% unused
+ * (Phase 7 Task 13's measure-fix loop). Reading `useCompare()` here — a plain `useSyncExternalStore`
+ * hook with no heavy dependency of its own — lets the chunk stay un-imported entirely until a
+ * visitor has actually added something to compare, rather than only gating its visual output.
  */
-export const CompareDrawer = dynamic(() => import('./compare-drawer-impl').then((m) => m.CompareDrawer));
+const CompareDrawerImpl = dynamic(() => import('./compare-drawer-impl').then((m) => m.CompareDrawer));
+
+export function CompareDrawer() {
+  const { entries } = useCompare();
+  if (entries.length === 0) return null;
+  return <CompareDrawerImpl />;
+}

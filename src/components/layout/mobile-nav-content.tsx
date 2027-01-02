@@ -1,9 +1,7 @@
 'use client';
 
-import type { CountryCode, CurrencyCode } from '@prisma/client';
-import { MenuIcon, XIcon } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,35 +11,28 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from '@/components/ui/sheet';
 import { WhatsAppLink } from '@/components/layout/whatsapp-link';
 import { CountrySwitcher } from '@/components/layout/country-switcher';
 import { CurrencySwitcher } from '@/components/layout/currency-switcher';
 import { LocaleSwitcher } from '@/components/layout/locale-switcher';
-import type { CategoryNodeDTO } from '@/features/catalog';
 import { Link } from '@/lib/i18n/navigation';
+import type { MobileNavProps } from './mobile-nav';
 
-export interface MobileNavProps {
-  categories: CategoryNodeDTO[];
-  currency: CurrencyCode;
-  country: CountryCode;
-  isSignedIn: boolean;
-  phone: string;
-}
-
-export function MobileNav({ categories, currency, country, isSignedIn, phone }: MobileNavProps) {
+export function MobileNavContent({
+  categories,
+  currency,
+  country,
+  isSignedIn,
+  phone,
+  open,
+  onOpenChange,
+}: MobileNavProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations('common');
   const tNav = useTranslations('nav');
-  const [open, setOpen] = useState(false);
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t('openMenu')}>
-          <MenuIcon aria-hidden className="size-5" />
-        </Button>
-      </SheetTrigger>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="left"
         showCloseButton={false}

@@ -7,7 +7,11 @@ const json = (p: string): unknown => JSON.parse(readFileSync(resolve(root, p), '
 
 interface Lhrc {
   ci: {
-    collect: { url: string[]; numberOfRuns: number; settings: { preset: string; budgetsPath?: string } };
+    collect: {
+      url: string[];
+      numberOfRuns: number;
+      settings: { formFactor: string; screenEmulation?: { mobile?: boolean }; budgetsPath?: string };
+    };
     assert: { assertions: Record<string, [string, { minScore?: number; maxNumericValue?: number }]> };
     upload: { target: string };
   };
@@ -17,7 +21,14 @@ describe('.lighthouserc.json encodes the 01 §6 budget', () => {
   const rc = json('.lighthouserc.json') as Lhrc;
 
   it('collects the three required mobile URLs three times each (12 §1)', () => {
-    expect(rc.ci.collect.settings.preset).toBe('mobile');
+    // `preset: "mobile"` is not a real Lighthouse CLI choice (only "perf"/"experimental"/"desktop"
+    // are — confirmed against the installed lighthouse@12.6.1's own --help output, and this
+    // exact value made `pnpm lhci` fail outright with "Invalid values: Argument: preset"). Mobile
+    // device emulation is controlled by `formFactor`/`screenEmulation` instead, set explicitly
+    // here to the real mobile defaults rather than left to change silently with a future
+    // Lighthouse upgrade.
+    expect(rc.ci.collect.settings.formFactor).toBe('mobile');
+    expect(rc.ci.collect.settings.screenEmulation?.mobile).toBe(true);
     expect(rc.ci.collect.numberOfRuns).toBe(3);
     expect(rc.ci.collect.url).toEqual(['/en', '/en/c/smartphones', '/en/p/samsung-galaxy-s25-256gb']);
   });

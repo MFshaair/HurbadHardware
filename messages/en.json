@@ -236,6 +236,7 @@
     "removeFilter": "Remove {label}",
     "showResults": "Show {count, plural, one {# result} other {# results}}",
     "resultCount": "{count, plural, =0 {No products} one {# product} other {# products}}",
+    "productsHeading": "Products",
     "pagination": {
       "label": "Pagination",
       "previous": "Previous page",

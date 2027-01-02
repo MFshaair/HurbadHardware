@@ -236,6 +236,7 @@
     "removeFilter": "Ka saar {label}",
     "showResults": "Muuji {count, plural, one {# natiijo} other {# natiijo}}",
     "resultCount": "{count, plural, =0 {Alaab ma jirto} one {# alaab} other {# alaab}}",
+    "productsHeading": "Alaabta",
     "pagination": {
       "label": "Bogagga",
       "previous": "Boggii hore",

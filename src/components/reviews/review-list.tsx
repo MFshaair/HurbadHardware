@@ -20,7 +20,9 @@ export function ReviewList({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h3 className="font-display text-lg font-bold">{t('listTitle')}</h3>
+        {/* Phase 7 Task 13 (Lighthouse heading-order): same reasoning as spec-table.tsx — the
+            first heading inside this Radix Tabs panel, directly under the product page's <h1>. */}
+        <h2 className="font-display text-lg font-bold">{t('listTitle')}</h2>
         <select
           aria-label={t('sort')}
           value={sort}
