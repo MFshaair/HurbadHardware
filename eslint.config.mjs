@@ -68,6 +68,12 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-dynamic-delete': 'off',
       '@typescript-eslint/require-await': 'off',
+      // next.config.ts's own `NextConfig['webpack']` type is `any` (Next ships no public typing
+      // for the webpack config/context it hands the user's `webpack()` hook — see
+      // node_modules/next/dist/server/config-shared.d.ts).
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
     },
   },
   prettier,

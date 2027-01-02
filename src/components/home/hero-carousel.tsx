@@ -65,11 +65,14 @@ export function HeroCarousel({ banners }: { banners: BannerDTO[] }) {
             sizes="(max-width:640px) 100vw, 100vw"
             className="object-cover sm:hidden"
           />
+          {/* Task 20 (M6): this pair must not both carry that eager-load prop — Next preloads both
+              unconditionally regardless of which the sm:hidden/sm:block CSS pair actually shows,
+              doubling LCP preload bytes. The mobile variant above keeps it — most of this
+              market's traffic is mobile (02-architecture.md's target audience). */}
           <Image
             src={banner.image.url}
             alt={banner.image.alt}
             fill
-            priority={index === 0}
             sizes="100vw"
             className="hidden object-cover sm:block"
           />

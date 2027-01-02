@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import type { OrderDetailDTO } from '@/features/orders';
 import { OrderTimeline } from '@/components/orders/order-timeline';
@@ -49,8 +50,13 @@ export async function OrderDetail({ order }: { order: OrderDetailDTO }) {
             <li key={i.id} className="flex gap-4 p-4">
               <div className="relative h-16 w-16 flex-none overflow-hidden rounded-md bg-soft dark:bg-night-3">
                 {i.imageKey ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- server component, no need for next/image's optimizer config here
-                  <img src={storage.publicUrl(i.imageKey)} alt="" className="h-full w-full object-cover" />
+                  <Image
+                    src={storage.publicUrl(i.imageKey)}
+                    alt={i.name}
+                    fill
+                    sizes="64px"
+                    className="object-cover"
+                  />
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">

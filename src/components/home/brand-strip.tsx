@@ -24,6 +24,7 @@ export async function BrandStrip({ brands }: { brands: HomeDataDTO['featuredBran
                   alt={brand.name}
                   width={96}
                   height={40}
+                  sizes="96px"
                   className="object-contain"
                 />
               )}

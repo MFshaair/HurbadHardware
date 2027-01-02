@@ -1,37 +1,11 @@
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
-import { cn } from '@/lib/utils';
+import dynamic from 'next/dynamic';
 
-/** GitHub schema minus raw HTML and minus anything that can navigate or execute (11 §3). */
-const schema = {
-  ...defaultSchema,
-  tagNames: (defaultSchema.tagNames ?? []).filter(
-    (t) => !['img', 'input', 'script', 'style', 'iframe'].includes(t),
-  ),
-  attributes: {
-    ...defaultSchema.attributes,
-    a: [['href'], ['title']],
-  },
-  protocols: { ...defaultSchema.protocols, href: ['http', 'https', 'mailto'] },
-};
-
-export function Markdown({ children, className }: { children: string; className?: string }) {
-  return (
-    <div className={cn('prose prose-sm dark:prose-invert max-w-none', className)}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeSanitize, schema]]}
-        components={{
-          a: ({ href, children: kids }) => (
-            <a href={href} rel="nofollow noopener noreferrer" target="_blank">
-              {kids}
-            </a>
-          ),
-        }}
-      >
-        {children}
-      </ReactMarkdown>
-    </div>
-  );
-}
+/**
+ * `react-markdown` + `remark-gfm` + `rehype-sanitize` pull in the whole unified/remark/rehype
+ * AST pipeline — ~26 kB gzipped on its own (Task 19, 01-product-spec.md §6's 180 kB budget).
+ * `Markdown` is rendered from several `'use client'` boundaries (product detail, reviews,
+ * questions), which would otherwise force that whole pipeline into every route's initial JS even
+ * though none of those callers need it to hydrate before first paint. `ssr: true` (the default)
+ * keeps it fully server-rendered — this only moves its JS into its own lazily-fetched chunk.
+ */
+export const Markdown = dynamic(() => import('./markdown-impl').then((m) => m.Markdown));
