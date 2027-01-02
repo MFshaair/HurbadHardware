@@ -3,14 +3,29 @@
     "collect": {
       "url": ["/en", "/en/c/smartphones", "/en/p/samsung-galaxy-s25-256gb"],
       "numberOfRuns": 3,
-      "settings": { "preset": "mobile" }
+      "settings": {
+        "preset": "mobile",
+        "budgetsPath": "./lighthouse-budgets.json",
+        "skipAudits": ["uses-http2"]
+      }
     },
     "assert": {
       "assertions": {
-        "categories:performance": ["warn", { "minScore": 0.85 }],
-        "largest-contentful-paint": ["warn", { "maxNumericValue": 2500 }],
-        "cumulative-layout-shift": ["warn", { "maxNumericValue": 0.1 }],
-        "total-byte-weight": ["warn", { "maxNumericValue": 600000 }]
+        "categories:performance": ["error", { "minScore": 0.85 }],
+        "categories:accessibility": ["error", { "minScore": 1 }],
+        "categories:best-practices": ["warn", { "minScore": 0.9 }],
+        "categories:seo": ["error", { "minScore": 0.95 }],
+        "largest-contentful-paint": ["error", { "maxNumericValue": 2500 }],
+        "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1 }],
+        "total-blocking-time": ["error", { "maxNumericValue": 200 }],
+        "server-response-time": ["error", { "maxNumericValue": 400 }],
+        "resource-summary:script:size": ["error", { "maxNumericValue": 184320 }],
+        "resource-summary:total:size": ["warn", { "maxNumericValue": 1600000 }],
+        "unused-javascript": ["warn", { "maxNumericValue": 40000 }],
+        "modern-image-formats": ["error", { "minScore": 1 }],
+        "uses-responsive-images": ["error", { "minScore": 1 }],
+        "efficient-animated-content": ["warn", { "minScore": 1 }],
+        "is-crawlable": ["error", { "minScore": 1 }]
       }
     },
     "upload": { "target": "temporary-public-storage" }

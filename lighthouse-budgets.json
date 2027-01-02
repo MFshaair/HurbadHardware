@@ -1,0 +1,37 @@
+[
+  {
+    "path": "/en/p/*",
+    "resourceSizes": [
+      { "resourceType": "script", "budget": 180 },
+      { "resourceType": "stylesheet", "budget": 60 },
+      { "resourceType": "font", "budget": 120 },
+      { "resourceType": "image", "budget": 500 },
+      { "resourceType": "total", "budget": 1000 }
+    ],
+    "resourceCounts": [
+      { "resourceType": "third-party", "budget": 4 },
+      { "resourceType": "script", "budget": 20 }
+    ],
+    "timings": [
+      { "metric": "largest-contentful-paint", "budget": 2500 },
+      { "metric": "cumulative-layout-shift", "budget": 0.1 },
+      { "metric": "total-blocking-time", "budget": 200 }
+    ]
+  },
+  {
+    "path": "/en/c/*",
+    "resourceSizes": [
+      { "resourceType": "script", "budget": 180 },
+      { "resourceType": "total", "budget": 1200 }
+    ],
+    "timings": [{ "metric": "largest-contentful-paint", "budget": 2500 }]
+  },
+  {
+    "path": "/en",
+    "resourceSizes": [
+      { "resourceType": "script", "budget": 180 },
+      { "resourceType": "total", "budget": 1200 }
+    ],
+    "timings": [{ "metric": "largest-contentful-paint", "budget": 2500 }]
+  }
+]
