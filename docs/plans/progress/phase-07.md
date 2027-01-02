@@ -71,3 +71,52 @@ in (one `package.json` conflict — both phases added new script entries in the 
 sets, no lockfile change, no `pnpm install` needed), re-ran the full gate clean (139 files/713
 tests), and pushed. Phase 7 proceeds with both a verified-complete Phase 6 and this task's own
 prerequisite check satisfied.
+
+## Task 2 — IDOR negative suite — DONE
+
+Wrote `tests/integration/security/ctx.ts` and `tests/integration/security/idor.test.ts` per the
+plan's draft, adapting it in several places where the real codebase differs from the plan's
+assumption — each checked against real source before changing the test, not guessed:
+
+- **The harness mocks `@/lib/action-context`'s `resolveRequestContext` directly, not
+  `next/headers`'s `cookies()`/`headers()`.** `tests/integration/admin-ctx.ts`'s own comment names
+  this as the established, already-proven pattern ("the pattern already established by
+  `cart/actions.test.ts`, `wishlist/queries.test.ts` and `orders/actions-wrappers.test.ts`"), and
+  `createAction` (`src/lib/action.ts`) does call `resolveRequestContext` directly — mocking it is
+  both simpler and the codebase's own convention, so the harness follows that instead of the plan's
+  draft.
+- **`toggleWishlist`/`getWishlist` live in `src/features/wishlist/{actions,queries}.ts`**, not
+  `users/actions.ts` or `catalog/actions.ts` as the plan guessed. `getWishlist()` itself is a plain
+  query function (no `createAction` wrapper, no input, returns the array directly, not an
+  `ActionResult`) that reads the current user from `resolveRequestContext()` and returns `[]` for a
+  guest rather than throwing — a real, safe design choice (no data ever leaks, it just hands back
+  an empty list), so the test asserts `[]` for a guest read instead of the plan's `UNAUTHENTICATED`
+  expectation. `toggleWishlist` (a real `createAction`, `auth: 'user'`) still correctly throws
+  `UNAUTHENTICATED` for a guest mutate — that assertion needed no change.
+- **There is no `adminGetOrder` action.** The admin order detail page's data query
+  (`getAdminOrder` in `src/features/orders/admin-detail-query.ts`) takes the actor as a plain
+  argument and performs no role check itself — the real access-control point is
+  `getAdminSession()` (`src/lib/auth-rbac.ts`), called once at the top of
+  `src/app/admin/orders/[id]/page.tsx`, exactly the same gate Phase 5's
+  `tests/integration/admin/layout-gate.test.ts` already tests. Replaced the `adminGetOrder` calls
+  with direct `getAdminSession()` assertions (and added the matching `next/navigation` `redirect`
+  mock to `ctx.ts`, the same pattern `layout-gate.test.ts` uses) rather than inventing a
+  per-order-read action that doesn't exist.
+- **`adminSetUserRole` lives in `src/features/admin/settings-actions.ts`**, not
+  `users/admin-actions.ts`.
+- **`upsertAddressSchema`'s street-line field is `street`, not `line1`** (`addressInputSchema` in
+  `src/features/checkout/schemas.ts`: `fullName, phone, country, city, district, street, landmark,
+  directions`).
+- **`createOrder`/`createProduct` factory signatures**: `createOrder` takes one options object with
+  `status` as a field, not `createOrder('STATUS', {...})`; `createProduct`'s `variants` is an array
+  of `{ priceUsdCents, stock, ... }` specs, not a bare count — the same factory-signature mismatch
+  this whole project's test drafts have carried since Phase 3.
+
+Every IDOR case in the adapted suite passed on the first real run (no production defect found —
+every ownership predicate the plan's checklist item cares about was already correctly scoped by
+`userId`/`cartToken` in its `where` clause, or gated by `assertOrderAccess`/`getAdminSession`).
+
+Verification: `pnpm exec vitest run tests/integration/security/idor.test.ts --project integration`
+15/15 pass; `pnpm typecheck && pnpm lint` clean; full `pnpm test:int` 87 files/519 tests (no
+regression from the new `next/navigation`/`@/lib/action-context` mocks in this file alone — they're
+installed per-file via `installActorMocks()`, not globally).
