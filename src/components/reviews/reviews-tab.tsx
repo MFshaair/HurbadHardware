@@ -57,7 +57,7 @@ export function ReviewsTab({
         <p className="rounded-lg border border-hairline bg-card p-4 text-sm text-ink-2 dark:border-hairline-dark dark:text-on-dark-2">
           {t.rich('signInToReview', {
             link: (chunks) => (
-              <Link href="/sign-in" className="text-primary underline">
+              <Link href="/sign-in" className="text-primary-deep underline dark:text-primary">
                 {chunks}
               </Link>
             ),

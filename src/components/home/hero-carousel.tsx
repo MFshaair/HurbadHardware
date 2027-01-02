@@ -120,8 +120,14 @@ export function HeroCarousel({ banners }: { banners: BannerDTO[] }) {
                   onClick={() => {
                     setIndex(i);
                   }}
-                  className={cn('size-2.5 rounded-full', i === index ? 'bg-primary' : 'bg-card/70')}
-                />
+                  // A 24x24 CSS px hit target (WCAG 2.2 AA 2.5.8) around the small visual dot.
+                  className="flex size-6 items-center justify-center"
+                >
+                  <span
+                    aria-hidden
+                    className={cn('size-2.5 rounded-full', i === index ? 'bg-primary' : 'bg-card/70')}
+                  />
+                </button>
               </li>
             ))}
           </ul>

@@ -33,7 +33,7 @@ export default async function ContactPage({ params }: Props) {
         <h1 className="font-display text-3xl">{t('title')}</h1>
         <p className="text-ink-2">{t('intro')}</p>
         <a
-          className="text-primary underline"
+          className="text-primary-deep underline dark:text-primary"
           href={`https://wa.me/${settings.supportWhatsapp.replace(/\D/g, '')}`}
           target="_blank"
           rel="noopener noreferrer"

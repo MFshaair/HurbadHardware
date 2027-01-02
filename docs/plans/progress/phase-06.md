@@ -1009,3 +1009,42 @@ Modified: `package.json` (`check:fonts`).
 - Full gate green: typecheck, lint, 678 unit tests, 504 integration tests, i18n:check, build, and
   e2e (`fonts.spec.ts` 4/4 across desktop + mobile: no font request left the page's own origin,
   and the display font on headings is Sora).
+
+## Task 23 — Accessibility sweep (journey 11) — DONE
+
+`tests/e2e/a11y.spec.ts` (new — no earlier phase had created one). Modified:
+`src/components/home/hero-carousel.tsx`, `src/app/[locale]/(shop)/contact/page.tsx`,
+`src/components/reviews/reviews-tab.tsx`, `src/components/questions/questions-tab.tsx`.
+
+- Implemented the spec verbatim per the plan (10 pages + the assistant-keyboard and
+  install-dialog tests). First run surfaced 3 real findings plus one test-harness race:
+  - **`target-size` on the hero carousel's slide-dot buttons** (`home`): `size-2.5` (10×10 CSS
+    px) is well under WCAG 2.2 AA 2.5.8's 24×24 px minimum. Fixed by keeping the small visual dot
+    but growing the actual `<button>` to a `size-6` (24×24) hit target, with the dot as an
+    `aria-hidden` inner `<span>` — the established "small visual indicator, larger tap target"
+    pattern, not a new one invented for this.
+  - **`color-contrast` on the contact page's WhatsApp link** (`text-primary` — `#ff7417` — on its
+    light background): found the *identical* `text-primary underline` pattern already in two
+    pre-existing, unrelated files this audit's own page list doesn't even cover
+    (`reviews-tab.tsx`, `questions-tab.tsx`'s "sign in to review/ask" links) — a real,
+    already-existing bug outside this task's nominal scope, just never caught because nothing
+    had run axe against a rendered reviews/questions tab before. This codebase already has the
+    exact fix as an established convention: `text-primary-deep dark:text-primary` (used
+    throughout `product-detail-view.tsx`, `product-card.tsx`, `active-filter-chips.tsx`, etc. —
+    `--color-primary-deep` exists specifically because plain `--color-primary` fails contrast on
+    light backgrounds, per `globals.css`'s own Task-26-dated comment). Applied the same fix to
+    all three files rather than leaving the two pre-existing ones broken next to the one this
+    task was nominally scoped to.
+  - **A test-harness race on `checkout`, not a real a11y bug**: an empty cart makes
+    `/en/checkout` immediately redirect to `/en/cart` (`CART_EMPTY`), and that navigation racing
+    against axe's own script injection crashed the test with "Execution context was destroyed"
+    rather than failing cleanly. The plan's own literal spec doesn't add anything to the cart
+    first, so a fresh, isolated browser context (Playwright's default — no state shared between
+    tests) always hits this. Fixed by calling the existing `addFirstProductToCart` helper before
+    navigating to `/en/checkout` specifically, so axe scans the real checkout form instead of a
+    redirect in flight.
+  - Fixed nothing else: no missing labels on the chat textarea, the contact inputs, or any
+    icon-only button — all already correct from Tasks 9, 16 and 17.
+- All 12 page-level axe checks plus the two behavioural tests pass, 24/24 across desktop +
+  mobile. Full gate green: typecheck, lint, 678 unit tests (unchanged — no new unit tests this
+  task, only an e2e spec), 504 integration tests, i18n:check, build.
