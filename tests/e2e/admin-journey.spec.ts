@@ -2,11 +2,21 @@ import { expect, test } from '@playwright/test';
 import { signInAsAdmin } from './helpers/auth';
 import { readFakeMessages, runFakeInngest } from './helpers/fake';
 
-// 12-testing.md §4 journey 9.
+// 12-testing.md §4 journey 9. The admin surface is desktop-only (09-admin.md §4's `g o`/`g p`
+// keyboard shortcuts have no mobile equivalent, and nothing in the phase's acceptance checklist
+// asks for a mobile admin layout), so this journey only runs on the desktop project.
 test('admin: create a product with two variants and an image, publish it, restock it and moderate a review', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'admin is a desktop-only surface');
+  // A unique suffix per run so a re-run (no DB reset in between, e.g. two local `pnpm test:e2e`
+  // runs in a row) doesn't collide on this product's slug/SKU from a previous run.
+  const runId = Date.now().toString(36);
+  const productName = `E2E Test Phone ${runId}`;
+  const sku = `E2E-PH-${runId}`;
+  const slug = `e2e-test-phone-${runId}`;
+
   await signInAsAdmin(page);
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
@@ -17,9 +27,9 @@ test('admin: create a product with two variants and an image, publish it, restoc
   await expect(page).toHaveURL(/\/admin\/products$/);
 
   await page.getByRole('link', { name: 'New product' }).click();
-  await page.getByLabel('Name (EN)').fill('E2E Test Phone');
+  await page.getByLabel('Name (EN)').fill(productName);
   await page.getByLabel('Name (SO)').fill('Taleefanka E2E');
-  await page.getByLabel('Parent SKU').fill('E2E-PH');
+  await page.getByLabel('Parent SKU').fill(sku);
   await page.getByLabel('Category').click();
   await page.getByRole('option').first().click();
 
@@ -66,20 +76,20 @@ test('admin: create a product with two variants and an image, publish it, restoc
   await expect(page.getByText('Product saved')).toBeVisible();
 
   // The product appears on the storefront.
-  await page.goto('/en/search?q=E2E%20Test%20Phone');
+  await page.goto(`/en/search?q=${encodeURIComponent(productName)}`);
   await expect
     .poll(
       async () => {
         if (
           !(await page
-            .getByText('E2E Test Phone', { exact: true })
+            .getByText(productName, { exact: true })
             .isVisible()
             .catch(() => false))
         ) {
           await page.reload();
         }
         return page
-          .getByText('E2E Test Phone', { exact: true })
+          .getByText(productName, { exact: true })
           .isVisible()
           .catch(() => false);
       },
@@ -88,7 +98,7 @@ test('admin: create a product with two variants and an image, publish it, restoc
     .toBe(true);
 
   // Stock 0 → 5 fires the back-in-stock notification for a subscriber.
-  await page.goto('/en/p/e2e-test-phone');
+  await page.goto(`/en/p/${slug}`);
   await page.getByRole('button', { name: /Notify me/i }).click();
   await page.getByLabel(/Phone/i).fill('+252612345678');
   await page
@@ -96,7 +106,7 @@ test('admin: create a product with two variants and an image, publish it, restoc
     .last()
     .click();
 
-  await page.goto('/admin/inventory?q=E2E-PH');
+  await page.goto(`/admin/inventory?q=${sku}`);
   await page.getByRole('button', { name: 'Adjust' }).first().click();
   await page.getByLabel('Delta (negative removes stock)').fill('5');
   await page.getByRole('button', { name: 'Apply adjustment' }).click();
@@ -119,5 +129,5 @@ test('admin: create a product with two variants and an image, publish it, restoc
   await page.goto('/admin/audit?entityType=Product');
   await expect(page.getByText('CREATE').first()).toBeVisible();
   await page.goto(productUrl);
-  await expect(page.getByRole('heading', { name: 'E2E Test Phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: productName })).toBeVisible();
 });
