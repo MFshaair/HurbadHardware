@@ -86,6 +86,7 @@
     "react-email": "^6.11.23",
     "react-hook-form": "^7",
     "react-markdown": "^10.1.0",
+    "recharts": "^3.11.3",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
     "resend": "^6.51.2",

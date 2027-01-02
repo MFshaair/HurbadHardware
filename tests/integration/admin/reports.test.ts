@@ -7,7 +7,14 @@ import { getStorage } from '@/lib/providers';
 import { buildReport } from '@/features/admin/reports';
 import { adminExportOrdersCsv, adminExportSalesByProductCsv } from '@/features/admin/reports-actions';
 
-const RANGE = { dateFrom: '2026-01-01T00:00:00.000Z', dateTo: '2027-01-01T00:00:00.000Z' };
+// A wide, clock-relative window rather than a hardcoded year: Payment.createdAt always stamps
+// the real current time (the factory has no override for it), so a fixed-year range goes stale
+// the moment the container's clock crosses into the next year (as it did mid-session here).
+const nowYear = new Date().getUTCFullYear();
+const RANGE = {
+  dateFrom: new Date(Date.UTC(nowYear - 5, 0, 1)).toISOString(),
+  dateTo: new Date(Date.UTC(nowYear + 5, 0, 1)).toISOString(),
+};
 
 describe('reports', () => {
   beforeEach(async () => {
