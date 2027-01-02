@@ -120,3 +120,77 @@ Verification: `pnpm exec vitest run tests/integration/security/idor.test.ts --pr
 15/15 pass; `pnpm typecheck && pnpm lint` clean; full `pnpm test:int` 87 files/519 tests (no
 regression from the new `next/navigation`/`@/lib/action-context` mocks in this file alone — they're
 installed per-file via `installActorMocks()`, not globally).
+
+## Task 3 — CSRF verification — DONE
+
+Wrote `tests/integration/security/csrf.test.ts` per the plan's draft, with two real adaptations and
+one genuine production fix:
+
+1. **`src/app/api/uploads/sign/route.ts` is a real, non-webhook POST route handler the plan's
+   allowlist doesn't mention.** It's authenticated inline (`auth()`, returns `UNAUTHENTICATED` 401
+   without a session) rather than wrapped in `createAction` — it has to stay a Route Handler
+   because it returns a presigned-upload response shape (`{ url, key, publicUrl }`), not an
+   `ActionResult`. Its CSRF protection comes from the session cookie's `sameSite=lax` (verified by
+   this same test's session-cookie assertion), which blocks the cookie from being attached to a
+   cross-site POST. Added it to the allowlist (renamed `ALLOWED_UNAUTHENTICATED_POST` to
+   `ALLOWED_NON_ACTION_POST` since it isn't actually unauthenticated) with a one-line comment
+   naming both of those facts, per the plan's own Step 3 option (b).
+2. **`src/features/admin/reports-actions.ts`'s four CSV-export actions are produced by a local
+   `exportAction(report)` factory function that itself calls `createAction(...)`**, not by calling
+   `createAction` inline at each export site — a legitimate DRY helper (avoids repeating the same
+   options object four times), not a CSRF bypass. The plan's own regex only captures the immediate
+   right-hand-side identifier of `export const X = Y`, so it can't tell `exportAction(...)` apart
+   from a real bypass. Extended the check to also recognise a locally-defined factory function
+   whose own body calls `createAction(`, rather than failing a file that's actually safe.
+3. **The session cookie's `httpOnly`/`sameSite=lax`/`__Secure-` prefix were entirely implicit** —
+   inherited from Auth.js v5's own secure-by-default cookie policy (`@auth/core`'s
+   `defaultCookies()`), with no `cookies:` block in `authConfig` (`src/lib/auth.ts`) writing any of
+   this out. The checklist item wants this property *proven*, which an implicit library default
+   can't be (short of grep-testing a vendored dependency's internals, which breaks on every
+   upgrade) — and relying on an upgrade never silently changing security-critical cookie behaviour
+   is exactly the kind of gap Phase 7 hardening exists to close. Added an explicit `cookies:
+   { sessionToken: {...} } ` block to `authConfig`, copying Auth.js's own verified default values
+   (`httpOnly: true`, `sameSite: 'lax'`, `__Secure-` prefix gated on `env.APP_ENV === 'production'`
+   exactly like the project's existing production-only checks elsewhere in `env.ts`, `maxAge:
+   SESSION_MAX_AGE_CUSTOMER`) rather than inventing new values — behaviourally identical to what
+   Auth.js already did implicitly, now explicit and test-locked. Verified no regression: the full
+   `pnpm test:int` (including `auth/sign-in.test.ts`) and `pnpm build` both still pass.
+
+Verification: `pnpm exec vitest run tests/integration/security/csrf.test.ts --project integration`
+5/5 pass; `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 140 files/740 tests; `pnpm test:int`
+88 files/524 tests; `pnpm build` clean (run because `src/lib/auth.ts` changed).
+
+## Task 4 — Markdown sanitisation against an XSS payload corpus — DONE
+
+Wrote `tests/unit/security/xss-payloads.ts` (20 payloads + 5 safe-content cases) and
+`tests/unit/components/markdown-sanitise.test.tsx` per the plan's draft, importing the real
+component (`Markdown` from `src/components/ui/markdown-impl.tsx`, `children` prop) instead of the
+plan's assumed `src/components/Markdown.tsx`/`source` prop (see Task 1's reconciliation note — same
+real path, reused here). **No payload escaped the existing sanitiser and no production code change
+was needed** — the component's existing `rehype-sanitize` schema (GitHub schema minus
+`img`/`input`/`script`/`style`/`iframe`, `href` protocols restricted to http/https/mailto) already
+neutralises every payload in the corpus; `object`/`embed`/`form`/`meta`/`base`/`style` tags are
+already excluded by `rehype-sanitize`'s own default allowlist-based schema (anything not
+explicitly permitted is dropped, so there was never a need to additionally list them).
+
+One test-corpus fix, not a production fix: the malformed self-closing `<svg/onload=alert(1)>`
+payload isn't syntax micromark recognises as an HTML tag, so it renders as escaped text
+(`&lt;svg/onload=alert(1)&gt;`) rather than being parsed into a live element at all — no attribute
+is ever created (confirmed by the same test's separate "no element carries an `on*` attribute"
+structural check, which already covers the real security property). The literal word "onload"
+surviving as inert, escaped page text isn't a vulnerability, so dropped it from that one payload's
+`mustNotContain` list (kept `<svg`, which correctly never appears unescaped).
+
+The `dangerouslySetInnerHTML` sink-audit assertion (plan's Step 4) also needed adapting: there is no
+single `src/components/seo/JsonLd.tsx` component — all 5 real `dangerouslySetInnerHTML` call sites
+(3 in the product page, 1 each in the home and category pages) are inlined JSON-LD `<script>` tags
+that each call a shared `jsonLdScript()` helper (`src/lib/seo.ts`), which already escapes every `<`
+(`JSON.stringify(data).replace(/</g, '\\u003c')` — a stricter, more complete escape than the plan's
+suggested `</`-only pattern). Rewrote the check to assert every `dangerouslySetInnerHTML={...}` call
+site in the codebase is fed by `jsonLdScript(`, rather than hardcoding a component allowlist that
+doesn't match the real file layout.
+
+Verification: `pnpm exec vitest run tests/unit/components/markdown-sanitise.test.tsx --project
+unit` 27/27 pass (20 payloads + 5 safe + 2 structural); `pnpm typecheck && pnpm lint` clean;
+`pnpm test:unit` 140 files/740 tests (included in the Task 3 run above, since both were verified
+together).

@@ -49,9 +49,26 @@ class PhoneOtpSignInError extends CredentialsSignin {
 // Typed as `NextAuthConfig` (rather than inferred through `NextAuth()`'s `config | (req) => config`
 // union parameter) so the callbacks' `token`/`session` parameters resolve against our augmented
 // `JWT`/`Session` interfaces instead of degrading through the union's contextual-typing inference.
+// 11-security.md §1/§11: the session cookie's httpOnly/sameSite/Secure-prefix already match
+// Auth.js's own secure defaults implicitly — made explicit here so a future Auth.js upgrade
+// can't silently weaken them without this config (and the test that reads it) changing too.
+const useSecureCookies = env.APP_ENV === 'production';
+
 const authConfig: NextAuthConfig = {
   adapter: PrismaAdapter(db),
   session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_CUSTOMER },
+  cookies: {
+    sessionToken: {
+      name: `${useSecureCookies ? '__Secure-' : ''}authjs.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: useSecureCookies,
+        maxAge: SESSION_MAX_AGE_CUSTOMER,
+      },
+    },
+  },
   trustHost: true,
   pages: { signIn: '/en/sign-in', error: '/en/sign-in' },
   providers: [
