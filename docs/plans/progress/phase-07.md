@@ -395,3 +395,28 @@ against the real tree.
 Verification: `pnpm exec vitest run tests/unit/scripts/check-secrets.test.ts --project unit` 11/11
 pass; `pnpm check:secrets` OK, 0 findings; `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 142
 files/757 tests; `pnpm test:int` 90 files/568 tests.
+
+## Task 9 — Audit reflection: every admin action sets `audit` — DONE
+
+`scripts/check-audit.ts` (AST reflection over every `createAction(...)` in `src/features/**/
+*actions.ts`, again via Phase 6's `listFiles`/`readSource`/`repoRoot` rather than `globSync` — same
+reasoning as Tasks 6 and 8), `tests/unit/scripts/check-audit.test.ts`, `tests/integration/security/
+audit-writes.test.ts`. Added `pnpm check:audit` to CI's `static` job next to `check:secrets`.
+
+Running the real scanner found exactly **one genuine gap**: `adminPreviewReport`
+(`src/features/admin/reports-actions.ts`, Task 23 of Phase 5) is `auth: 'manager'` with no
+`audit`. Confirmed before deciding how to close it: its handler calls only `buildReport()`, whose
+entire body is `db.*.findMany()` reads with no write anywhere in the call chain — a genuine
+read-only report preview, exactly the shape `READ_ONLY_ALLOWLIST` exists for. Added it to the
+allowlist with a one-line comment naming what was checked, per the plan's own instruction ("add a
+name to `READ_ONLY_ALLOWLIST` only when the handler provably performs no write") — not a fabricated
+`audit` block on an action that never writes anything to audit.
+
+The runtime companion test (`audit-writes.test.ts`) needed one correction: `statusChange()`'s real
+return shape is `{ from, to, note }` (confirmed in `src/features/admin/audit.ts`), not the plan's
+assumed `{ status, note }` — fixed the assertion, no code change.
+
+Verification: `pnpm exec vitest run tests/unit/scripts/check-audit.test.ts --project unit` 6/6
+pass; `pnpm check:audit` OK, 0 findings against the real tree; `pnpm exec vitest run tests/
+integration/security/audit-writes.test.ts --project integration` 2/2 pass; `pnpm typecheck && pnpm
+lint` clean; `pnpm test:unit` 143 files/763 tests; `pnpm test:int` 91 files/570 tests.
