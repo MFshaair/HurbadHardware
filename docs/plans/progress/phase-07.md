@@ -564,6 +564,11 @@ lint && pnpm format:check` clean; `pnpm test:unit` 146 files/777 tests.
 
 Worker B's assignment (supervisor split: 7.01–7.11 Worker B, 7.12–7.23 this worker; Task 12 was
 already done by Worker B by the time this worker started, so this task begins the assigned block).
+**Picked up independently and concurrently by another session too** (same assignment, slightly
+ahead in start time) — its own baseline, two reverted attempts and analysis are preserved further
+below rather than discarded; both investigations reached the same final conclusion. The combined,
+most-current numbers (after both sessions' real fixes are merged) are in `lighthouse.md`'s own
+"Final" section.
 
 Full log: `docs/plans/progress/lighthouse.md`. Two real, adaptation-worthy plan inaccuracies found
 before any baseline run was possible:
@@ -636,3 +641,70 @@ Verification: `pnpm typecheck && pnpm lint && pnpm i18n:check && pnpm test:unit 
 — 146 unit files/778 tests, 91 integration files/570 tests, 752 i18n keys, all clean. `pnpm build`
 clean. `pnpm check:loading` 0. `pnpm check:bundle` still FAIL (hard gate; exact numbers above and
 in `lighthouse.md`).
+
+### The other session's own account of the same task (concurrent, preserved in full)
+
+## Task 13 — Measure-fix loop until the budget is met — DONE (budget not met; documented, not forced)
+
+Full log, every round's real numbers, and the two attempted-and-reverted remedies:
+`docs/plans/progress/lighthouse.md`. Summary here; that file is the record of truth.
+
+Two real config bugs in Task 12's own `.lighthouserc.json` blocked measurement entirely until
+fixed: `"preset": "mobile"` isn't a valid Lighthouse CLI preset for the installed
+`lighthouse@12.6.1` (`perf`/`experimental`/`desktop` only — mobile is the unset default; changed to
+`"formFactor": "mobile"`), and `collect.url`'s relative paths (`/en`, ...) only resolve under
+`staticDistDir` mode, not against a real running server — changed to absolute
+`http://localhost:3000/...` (`tests/unit/lighthouse-config.test.ts` updated to match both).
+
+Baseline (`pnpm build && pnpm start` with `.env.local`'s `APP_ENV=test PROVIDER_MODE=fake` — not
+the plan's own `APP_ENV=production`, which `src/lib/env.ts`'s `superRefine` rejects without
+`PROVIDER_MODE=live` and several production secrets this sandbox doesn't have; `APP_ENV=test` is
+the exact combination CI's `e2e` job already builds with):
+
+| URL | Perf | LCP | CLS | TBT | Script kB | TTFB |
+|---|---|---|---|---|---|---|
+| /en | 0.85 | 4002.8 ms | 0.000 | 185.5 ms | 321.8 | 46.6 ms |
+| /en/c/smartphones | 0.83 | 4231.7 ms | 0.000 | 186.0 ms | 320.0 | 29.5 ms |
+| /en/p/samsung-galaxy-s25-256gb | 0.76 | 4492.0 ms | 0.039 | 333.0 ms | 423.1 | 37.5 ms |
+
+Checked every one of the plan's 6 sanctioned remedies against real evidence before touching code:
+LCP image (1) doesn't apply anywhere — confirmed via each report's own
+`largest-contentful-paint-element` audit that the LCP element on all three pages is a text heading,
+never an image; CLS (3), TTFB (5) and fonts (6) already pass everywhere. That left script bytes (2)
+and TBT (4). Applied two changes in turn, each re-measured against a genuinely fresh
+`pnpm build && pnpm start` (a stale-server process-management mistake mid-loop produced one
+fabricated-looking "big win" and one fabricated-looking "regression" that were both artifacts of
+measuring against the previous round's still-running server — caught, discarded, redone from
+verified-fresh processes; full account in the log): parallelizing two serial awaits ahead of the
+product page's data `Promise.all`, and converting `QuestionsTab` (render-only, confirmed zero
+state/handlers/effects) from a client to a server component per remedy 4. Neither produced a
+measurable improvement on its indicted metric once properly re-measured — both reverted per the
+task's own rule ("if a change does not improve the indicted metric, revert it"). The working tree
+is unchanged from before this task for every source file except the Lighthouse config fixes above.
+
+Script bytes (320–423 kB vs the 180 kB budget, every URL) traced to root cause via
+`pnpm check:bundle` (Phase 6's gzip-accurate script) and a real `ANALYZE=true pnpm build` bundle-
+analyzer report, not guessed: the two chunks shared by all three routes (128 kB gzip together,
+already most of the budget) are React-DOM itself plus Next's client runtime, `@sentry/nextjs`'s
+client SDK (confirmed minimal config — no session replay or other optional heavy integration), and
+`@serwist/next`'s PWA registration — all required by earlier phases, none removable within the 6
+sanctioned remedies without cutting this very phase's own monitoring requirement. A separately
+promising lead (`recharts`'s `@reduxjs/toolkit`+`react-redux` dependency, 136.6 kB gzip) turned out
+to be isolated to `/admin/*` routes only, confirmed via `app-build-manifest.json` — not indicting
+any of the three measured URLs.
+
+LCP (3.9–4.7 s vs 2500 ms) and TBT showed unusually high run-to-run variance for identical code and
+builds (TBT on the product page ranged 80–497 ms across otherwise-identical runs), pointing to this
+sandboxed container's own CPU as a significant source of noise on top of Lighthouse's mobile 4×
+CPU-throttle preset — not something fixable from inside the repository. Two incidental, genuinely
+real findings, neither in scope for this task's remedy list, flagged for follow-up rather than
+fixed here: `pnpm check:bundle` (wired into CI's `e2e` job via `check:perf`) is failing on this
+branch right now for the same structural reason as the Lighthouse script-byte finding; and the home
+page's hero-carousel CTA and slide-nav controls fail Lighthouse's `target-size` accessibility audit
+(confirmed reproducible, unrelated to performance).
+
+Verification: `pnpm typecheck && pnpm lint && pnpm i18n:check` clean; `pnpm test:unit` 146
+files/777 tests; `pnpm test:int` 91 files/570 tests; `pnpm build` succeeds. `.lighthouseci/` (local
+`pnpm lhci` reports) added to `.gitignore` — not meant to be committed; the bundle-analyzer report
+generated while investigating lived under `.next/analyze/`, already covered by the existing
+`/.next/` entry.

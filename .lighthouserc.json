@@ -1,7 +1,11 @@
 {
   "ci": {
     "collect": {
-      "url": ["/en", "/en/c/smartphones", "/en/p/samsung-galaxy-s25-256gb"],
+      "url": [
+        "http://localhost:3000/en",
+        "http://localhost:3000/en/c/smartphones",
+        "http://localhost:3000/en/p/samsung-galaxy-s25-256gb"
+      ],
       "numberOfRuns": 3,
       "settings": {
         "formFactor": "mobile",

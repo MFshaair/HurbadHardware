@@ -30,7 +30,11 @@ describe('.lighthouserc.json encodes the 01 §6 budget', () => {
     expect(rc.ci.collect.settings.formFactor).toBe('mobile');
     expect(rc.ci.collect.settings.screenEmulation?.mobile).toBe(true);
     expect(rc.ci.collect.numberOfRuns).toBe(3);
-    expect(rc.ci.collect.url).toEqual(['/en', '/en/c/smartphones', '/en/p/samsung-galaxy-s25-256gb']);
+    expect(rc.ci.collect.url).toEqual([
+      'http://localhost:3000/en',
+      'http://localhost:3000/en/c/smartphones',
+      'http://localhost:3000/en/p/samsung-galaxy-s25-256gb',
+    ]);
   });
 
   it('fails (not warns) on performance < 0.85, LCP > 2.5 s and CLS > 0.1', () => {

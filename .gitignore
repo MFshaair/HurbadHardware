@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# lighthouse CI (local measurement reports — pnpm lhci)
+/.lighthouseci/
+
 # serwist (generated service worker, built from src/app/sw.ts)
 public/sw.js
 public/sw.js.map
