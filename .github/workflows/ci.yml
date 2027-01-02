@@ -40,6 +40,8 @@ jobs:
       - run: pnpm i18n:check
       - name: Secret scan
         run: pnpm check:secrets
+      - name: SQL injection scan
+        run: pnpm check:sql
       - name: Audit reflection
         run: pnpm check:audit
       - name: SSRF scan

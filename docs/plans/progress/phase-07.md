@@ -472,3 +472,50 @@ Verification: `pnpm exec vitest run tests/unit/scripts/check-ssrf.test.ts --proj
 `@typescript-eslint/prefer-includes` fix in the scanner itself, `.includes()` instead of a
 single-purpose regex); `pnpm test:unit` 144 files/769 tests; `pnpm test:int` 91 files/570 tests;
 `pnpm build` succeeds.
+
+## Task 11 — Dependency audit and Renovate — DONE
+
+`renovate.json` (copied from the plan's draft verbatim), `tests/unit/repo-hygiene.test.ts` (4
+tests). `engines`/`packageManager` were already pinned correctly (Task 1), the lockfile was already
+committed and not gitignored — no change needed there. Added `pnpm check:sql` to CI's `static` job
+(deliberately deferred from Task 6, whose own Files list didn't include `ci.yml`; Task 11's test is
+the one that requires all four scanners plus the audit to run in CI) alongside the existing
+`check:secrets`/`check:audit`/`check:ssrf` steps.
+
+Ran the real `pnpm audit --prod --audit-level=high` and found **3 genuine high-severity
+advisories**, none reachable from our own code but both worth closing since a safe upgrade path
+existed:
+
+- `effect@3.21.0` (ReDoS in `Schema.TemplateLiteral`, GHSA-7589-6fvf-x4pw, patched `>=3.22.1`),
+  reachable via `@hookform/resolvers` (whose `effect`-schema adapter we never import — every form in
+  the codebase uses `@hookform/resolvers/zod`, confirmed by grep) and via `@prisma/config` (the
+  Prisma CLI's own config loader, pinned to exactly `3.21.0`, never invoked at request-serving
+  runtime). Unreachable in practice, but `@hookform/resolvers@5.9.2` itself declares `effect:
+  ^3.22.0` — a range the patched version already satisfies — so a plain `pnpm.overrides` entry
+  (`"effect": "^3.22.1"`) resolves it with no version conflict.
+- `domutils@3.2.2` (2 advisories — CPU-exhaustion DoS in `removeSubsets()` and `getFeed()`,
+  GHSA-42h4-gpjh-8xhf / GHSA-67qx-9g9r-35qr, both patched `>=4.1.0`), reached via `@react-email/
+  render > html-to-text > htmlparser2 > domutils` — invoked inside Resend's SDK when it generates
+  the plain-text fallback for our own React email templates, never on attacker-supplied HTML.
+  `htmlparser2@10.1.0` (the version `html-to-text@10.0.1` requires) declares `domutils: ^3.2.2`, so
+  reaching the patched `4.x` line needed an override past that declared range; checked upstream
+  first (`htmlparser2@latest` is `12.0.0` and already declares `domutils: ^4.0.2`, i.e. the
+  maintainers themselves moved to v4 with no other breaking API change relevant here) before adding
+  `"domutils": "^4.1.0"` to `pnpm.overrides`.
+
+Verified both overrides resolve with `pnpm why effect`/`pnpm why domutils` (3.22.6 and 4.2.0
+respectively, one version each — no split resolution), confirmed `pnpm prisma generate` and `pnpm
+prisma version` still run cleanly against the overridden `effect`, and that `pnpm audit --prod
+--audit-level=high` now exits 0 (24 findings left, all low/moderate — no "Accepted dependency
+risks" section needed, since every high/critical finding had a working fix).
+
+One test-file-only lint fix: the `@typescript-eslint/no-unnecessary-type-parameters` rule rejected
+the plan's own `json<T>(p): T =>` generic helper (used with a different type argument at each call
+site but only ever instantiated once per call) — changed it to return `unknown` and cast with `as`
+at each call site instead. `renovate.json` also needed one `prettier --write` pass (array
+formatting) to pass `format:check`.
+
+Verification: `pnpm exec vitest run tests/unit/repo-hygiene.test.ts --project unit` 4/4 pass;
+`pnpm audit --prod --audit-level=high` exits 0; `pnpm typecheck && pnpm lint && pnpm format:check`
+clean; `pnpm test:unit` 145 files/773 tests; `pnpm test:int` 91 files/570 tests; `pnpm build`
+succeeds.
