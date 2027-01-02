@@ -261,3 +261,50 @@ deployment, where Vercel's own edge routing may not have the same limitation.
 Verification: `pnpm typecheck && pnpm lint && pnpm i18n:check` clean; `pnpm test:unit` 140
 files/740 tests; `pnpm test:int` 88 files/524 tests; `pnpm build` clean; `tests/e2e/security.spec.ts`
 9/9 × 2 projects (desktop + mobile) = 18/18 pass against a real `next start` build.
+
+## Task 6 — SQL-injection attempts on `listProducts` and a raw-SQL scan — DONE
+
+`tests/integration/security/sql-injection.test.ts`, `scripts/check-sql.ts` (following Phase 6's own
+`scripts/lib/source-scan.ts` convention — `listFiles`/`readSource`/`repoRoot`, and the
+`import.meta.url === file://process.argv[1]` CLI-entry guard its other scripts already use,
+instead of the plan's own suggested `process.env.VITEST` check), `tests/unit/scripts/
+check-sql.test.ts`. Confirmed before writing anything: `src/features/catalog/listing-sql.ts`
+already builds every query exclusively through `Prisma.sql` tagged templates with a closed,
+hand-written switch for `ORDER BY` and `Prisma.join` for `IN` lists — a genuinely solid foundation,
+and `pnpm check:sql` finds nothing across the whole real `src/` tree.
+
+One AST-scanner-internal bug found and fixed before trusting the scanner itself: `a + b + c` parses
+as nested `BinaryExpression`s (`(a+b)+c`), so visiting every node reported the same concatenation
+once per nesting level — the plan's own draft test expected exactly 1 finding for a 3-operand
+concatenation and got 2. Fixed by only evaluating the outermost node of a `+`-chain (skip a node
+whose parent is itself a `+`-`BinaryExpression`), not the script's real-code behaviour, which was
+correct.
+
+**Two real, fixed production gaps, both found by the plan's own draft test fixtures once adapted
+to this codebase's real factory signatures** (`createProduct({categoryPath, variants: [...]})`,
+not `createProduct({variants: 1, categorySlug})`):
+
+1. **A single NUL byte (`\u0000`) in `q`, `categoryPath`, `brandSlug`, or any attribute filter key
+   or value crashed the whole query** with Postgres's "invalid byte sequence for encoding UTF8:
+   0x00" — not a SQL injection (Prisma's parameterisation was never bypassed), but a genuine,
+   reachable DoS/500: a NUL byte survives URL-decoding (`?q=x%00y`) all the way into
+   `parseListingParams`'s output, and neither that function nor any category/brand page strips it
+   before it reaches `listProducts`. Fixed at the one place all of `q`/`categoryPath`/`brandSlug`/
+   filter keys/filter values converge — the top of `listProducts` itself — stripping `\u0000`
+   before building the SQL input, rather than patching every individual caller.
+2. **The plan's own draft test called `listProducts` directly with an un-coerced `sort`/`page`**,
+   expecting the function itself to fall back/clamp them — it doesn't, because it never needs to:
+   every real caller (the category, brand and search pages) already goes through
+   `parseListingParams`, which *does* validate `sort` against a closed enum and clamp `page` via
+   `positiveInt`, before `listProducts` ever sees them. Recharacterised those two test cases to
+   exercise `parseListingParams` (the real boundary) with realistic malformed URL-query strings
+   (`sort=...DROP TABLE...`, `page=NaN`, `priceMin=-Infinity`), rather than expecting an internal,
+   already-trusted-input function to re-validate what its only caller already guarantees — and kept
+   a lighter assertion that even a garbage `sort` reaching `listProducts` directly still can't reach
+   SQL unsafely (it can't: the `ORDER BY` map is closed).
+
+Verification: `pnpm exec vitest run tests/integration/security/sql-injection.test.ts --project
+integration` 35/35 pass; `pnpm exec vitest run tests/unit/scripts/check-sql.test.ts --project
+unit` 6/6 pass; `pnpm check:sql` OK, 0 findings against the real tree; `pnpm typecheck && pnpm
+lint` clean; `pnpm test:unit` 141 files/746 tests; `pnpm test:int` 89 files/559 tests; `pnpm build`
+clean (run because `src/features/catalog/queries.ts` changed).
