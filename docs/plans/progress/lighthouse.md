@@ -170,6 +170,30 @@ something a code change inside this repository can correct. Genuine production n
 Vercel infrastructure without this container's noise, are what Task 21 records for the first time;
 this log's absolute values should not be read as what production will show.
 
+## Addendum — after merging Worker A's concurrent Phase 6 bundle-budget rework
+
+Between finishing the measure-fix loop above and pushing, `origin/claude/blissful-pascal-dy9bxi`
+picked up Worker A's `fix(phase-6): full loading.tsx/notFound() fix (12 routes) + bundle budget
+rework`, independently splitting several client components (the new `mobile-nav-impl.tsx`,
+`compare-drawer-impl.tsx`, `filter-sheet-content.tsx`, ... `-impl.tsx` files) behind `next/dynamic`
+— exactly remedy 2's pattern, on the same script-byte problem this log documents. Re-ran
+`pnpm check:bundle` against the merged tree to keep this log accurate rather than leaving stale
+numbers now that better data exists:
+
+| Route | Before merge | After merge | Budget |
+|---|---|---|---|
+| `/[locale]/(shop)/page` (home) | 195.0 kB | **182.0 kB** | 180 kB |
+| `/[locale]/(shop)/c/[...slug]/page` (category) | 196.6 kB | **183.2 kB** | 180 kB |
+| `/[locale]/(product)/p/[slug]/page` (product) | 237.8 kB | **199.8 kB** | 180 kB |
+
+Real, substantial progress (home and category are now within ~2–3 kB of the budget) from work
+outside this task's scope — not claimed here, and no further trimming attempted on top of it:
+Worker A's bundle rework is their own active Phase 6 area, and duplicating or second-guessing it
+from this task would risk exactly the kind of speculative, uncoordinated change Task 13's own rule
+warns against. `pnpm check:bundle` still exits 1 (all three routes remain over budget, if narrowly
+for home/category), so the conclusion in Final below is unchanged: budget not met, nothing further
+attempted here.
+
 ## Final
 
 Budget **not met** in this environment after applying and properly re-measuring every sanctioned
