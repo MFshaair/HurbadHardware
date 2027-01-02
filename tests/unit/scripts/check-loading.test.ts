@@ -35,6 +35,11 @@ describe('findRoutesWithoutLoading', () => {
     expect(findRoutesWithoutLoading(root)).toEqual([]);
   });
 
+  it('ignores the test-only (shop)/__boom route (not a real storefront page)', () => {
+    const root = app([{ dir: '[locale]/(shop)/%5F%5Fboom', files: ['page.tsx'] }]);
+    expect(findRoutesWithoutLoading(root)).toEqual([]);
+  });
+
   it('ignores every route where adding loading.tsx would break a real notFound()/redirect() (see comment)', () => {
     const root = app([
       { dir: '[locale]/(product)/p/[slug]', files: ['page.tsx'] },

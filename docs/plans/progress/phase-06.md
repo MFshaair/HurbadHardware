@@ -1405,3 +1405,28 @@ numbers above; a hard 180 kB gate, now much closer) · full `pnpm exec playwrigh
 `src/components/compare/compare-drawer-impl.tsx`, `src/components/layout/country-switch-confirm-dialog.tsx`,
 `src/components/wishlist/wishlist-sign-in-dialog.tsx`, `src/components/compare/compare-conflict-dialog.tsx`,
 `src/components/catalog/filter-sheet-content.tsx` (replacing the now-removed `filter-sheet-impl.tsx`).
+
+### Post-merge fix: a real regression from Phase 7's new `(shop)/__boom` test route
+
+Merging Phase 7's work onto this branch (no file overlap with anything above) broke the PWA
+service-worker e2e tests (`pwa.spec.ts`, both registration and offline-cache specs, on both
+desktop and mobile) — 100% reproducible, not a timeout/flake (confirmed by rerunning one test with
+a 120s timeout; it still hung). Root cause: Phase 7 added `(shop)/__boom` (a test-only route that
+throws, for `tests/e2e/security.spec.ts`'s error-boundary check) without adding it to
+`next.config.ts`'s Serwist `exclude` list, the same list that already excludes the `__fake` tree
+for an identical reason (documented in that file's own comment). `__boom`'s page chunk hits the
+exact same pre-existing Next.js percent-encoding mismatch — confirmed by curling its exact
+precache-manifest URL against a clean build (404) next to a real sibling route's chunk, e.g.
+`(shop)/offline` (200) — so it was left in the service worker's precache list, and the whole
+service worker's install hung forever trying to fetch an unreachable URL, breaking every visitor's
+PWA install, not just the one route. Fixed by adding `%5F%5Fboom` to the same `exclude` array.
+Verified: `pnpm exec playwright test tests/e2e/pwa.spec.ts` — 10/10 pass (previously 4/4 of the
+registration/offline-cache tests hung and timed out on both projects).
+
+Also found, and **not** a code bug: `04-coupon-loyalty.spec.ts` failed intermittently in this same
+verification pass with a cart badge showing "2" instead of "1" for its fixed test phone numbers.
+Confirmed by a direct, read-only query that both numbers' accounts already carried 1 cart item
+each from earlier in this same long-lived sandbox session's repeated manual e2e runs (this worker
+never has reason to fully reset the shared dev/test database between every ad hoc verification
+run, only to reseed reference data) — a fresh CI run, starting from an empty database, would not
+see this. Left as-is; not a real finding.

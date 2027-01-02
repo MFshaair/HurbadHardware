@@ -44,6 +44,12 @@ const IGNORED_TOP_LEVEL = new Set(['api', 'admin', '%5F%5Ffake']);
  * same reason, ancestor of the same route) do not.
  */
 const IGNORED_ROUTES = new Set([
+  // Phase 7 security follow-up's test-only `(shop)/__boom` route (its `notFound()`/`throw` is
+  // intentional, for tests/e2e/security.spec.ts) — kept locale-prefixed, not under `__fake`, so it
+  // goes through the real locale layout's error boundary, the thing that test verifies. Not a real
+  // storefront page a visitor would see, so it needs no skeleton, same as the top-level `__fake`
+  // tree above.
+  '[locale]/(shop)/%5F%5Fboom',
   '[locale]/(product)/p/[slug]',
   '[locale]/(checkout)/order/[orderNumber]/confirmation',
   '[locale]/(checkout)/checkout',
