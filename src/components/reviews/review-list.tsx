@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import type { ReviewDTO } from '@/features/reviews';
-import { REVIEW_SORTS, type ReviewSort } from '@/features/reviews/schemas';
+import { REVIEW_SORTS, type ReviewSort } from '@/features/reviews/constants';
 import { ReviewCard } from './review-card';
 
 export function ReviewList({

@@ -1,33 +1,33 @@
 'use client';
 
 import type { CountryCode } from '@prisma/client';
-import { XIcon } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { useState, useTransition } from 'react';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 // Imported directly from the `actions` module, not the `@/features/users` barrel: that barrel
 // also re-exports service.ts (Phase 4's account-deletion service), which pulls in Node builtins
 // (crypto, twilio) via the notifications dispatch chain — fine for a server bundle, but it makes
 // webpack's client-boundary check fail for any 'use client' importer of the whole barrel. Only a
 // file whose own top carries 'use server' gets the server-reference-stub treatment.
 import { setCountryPreference } from '@/features/users/actions';
-import { COUNTRIES, defaultCurrencyForCountry } from '@/lib/geo';
+import { COUNTRIES } from '@/lib/geo';
+
+/**
+ * The "also switch currency?" confirmation dialog (and the Radix `Dialog` primitive it needs) is
+ * only ever rendered after a visitor actually changes their country — a rare interaction — so it
+ * is split into its own lazily-fetched chunk (Task 19/24, 01-product-spec.md §6's 180 kB budget)
+ * rather than loading unconditionally for every visitor alongside the always-visible native
+ * `<select>` below.
+ */
+const CountrySwitchConfirmDialog = dynamic(() =>
+  import('./country-switch-confirm-dialog').then((m) => m.CountrySwitchConfirmDialog),
+);
 
 export function CountrySwitcher({ current }: { current: CountryCode }) {
   const t = useTranslations('common');
   const errors = useTranslations('errors');
-  const tNav = useTranslations('nav');
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [pendingCountry, setPendingCountry] = useState<CountryCode | null>(null);
@@ -66,47 +66,17 @@ export function CountrySwitcher({ current }: { current: CountryCode }) {
           ))}
         </select>
       </label>
-      <Dialog
-        open={pendingCountry !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingCountry(null);
-        }}
-      >
-        <DialogContent showCloseButton={false}>
-          <DialogClose asChild>
-            <Button variant="ghost" size="icon" aria-label={t('close')} className="absolute top-1 right-1">
-              <XIcon aria-hidden="true" className="size-5" />
-            </Button>
-          </DialogClose>
-          <DialogHeader>
-            <DialogTitle>
-              {tNav('switchCurrencyQuestion', {
-                currency: pendingCountry ? defaultCurrencyForCountry(pendingCountry) : '',
-              })}
-            </DialogTitle>
-            <DialogDescription>{t('country')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (pendingCountry) apply(pendingCountry, false);
-                }}
-              >
-                {tNav('keepCurrency')}
-              </Button>
-            </DialogClose>
-            <Button
-              onClick={() => {
-                if (pendingCountry) apply(pendingCountry, true);
-              }}
-            >
-              {t('continue')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {pendingCountry === null ? null : (
+        <CountrySwitchConfirmDialog
+          pendingCountry={pendingCountry}
+          onClose={() => {
+            setPendingCountry(null);
+          }}
+          onApply={(alsoSwitchCurrency) => {
+            apply(pendingCountry, alsoSwitchCurrency);
+          }}
+        />
+      )}
     </>
   );
 }

@@ -20,7 +20,15 @@ const withSerwist = withSerwistInit({
   // __fake tree sidesteps it and matches the general PWA goal of only precaching real storefront
   // assets anyway. `.js.map` files are never served (sourcemaps aren't published to end users)
   // and would 404 the same way if left in the precache list.
-  exclude: [/\/__fake\//, /%5F%5Ffake/, /\.map$/],
+  //
+  // `(shop)/__boom` (Phase 7's test-only global-error-boundary route) hits the identical
+  // percent-encoding mismatch for its own page chunk — confirmed the same way, curling its exact
+  // precache-manifest URL against a clean build and getting a 404 while every real sibling route's
+  // chunk (e.g. `(shop)/offline`) 200s — and with no exclusion it was left in the SW's precache
+  // list, which made the whole service worker's install hang forever trying (and failing) to
+  // fetch it, breaking every visitor's PWA install, not just this one test route. Found via a full
+  // e2e run after merging Phase 7's work, which this phase's gate run did not cover.
+  exclude: [/\/__fake\//, /%5F%5Ffake/, /%5F%5Fboom/, /\.map$/],
 });
 const mediaHost = process.env.NEXT_PUBLIC_MEDIA_HOST;
 const nextConfig: NextConfig = {
