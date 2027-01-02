@@ -34,7 +34,12 @@ export function ErrorState({ error, reset }: { error: Error & { digest?: string 
         </Button>
       </div>
       {supportWhatsapp && <WhatsAppLink phone={supportWhatsapp} />}
-      {eventId && <p className="font-mono text-xs text-on-dark-3">{t('errorReference', { id: eventId })}</p>}
+      {eventId && (
+        <p className="font-mono text-xs text-on-dark-3">
+          {t('errorReference', { id: '' })}
+          <span data-testid="error-event-id">{eventId}</span>
+        </p>
+      )}
     </section>
   );
 }

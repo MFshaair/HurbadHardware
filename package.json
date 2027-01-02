@@ -36,6 +36,15 @@
     "check:caching": "tsx scripts/check-caching.ts",
     "check:fonts": "tsx scripts/check-fonts.ts",
     "check:perf": "pnpm check:images && pnpm check:loading && pnpm check:caching && pnpm check:fonts && pnpm check:bundle",
+    "check:secrets": "tsx scripts/check-secrets.ts",
+    "check:sql": "tsx scripts/check-sql.ts",
+    "check:audit": "tsx scripts/check-audit.ts",
+    "check:ssrf": "tsx scripts/check-ssrf.ts",
+    "security:all": "pnpm check:secrets && pnpm check:sql && pnpm check:audit && pnpm check:ssrf",
+    "ops:reconcile": "tsx scripts/ops-reconcile.ts",
+    "verify:vercel": "tsx scripts/verify-vercel.ts",
+    "verify:monitoring": "tsx scripts/verify-monitoring.ts",
+    "test:e2e:matrix": "playwright test --project=desktop --project=mobile",
     "inngest:dev": "npx inngest-cli@latest dev -u http://localhost:3000/api/inngest",
     "lhci": "lhci autorun",
     "prepare": "lefthook install"
@@ -143,7 +152,9 @@
   "pnpm": {
     "overrides": {
       "postcss": "^8.5.32",
-      "deepmerge-ts": "^8.0.2"
+      "deepmerge-ts": "^8.0.2",
+      "effect": "^3.22.1",
+      "domutils": "^4.1.0"
     }
   }
 }

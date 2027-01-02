@@ -569,11 +569,27 @@ function displayMajorToUsdCents(
 }
 
 export async function listProducts(
-  params: ListingParams,
+  rawParams: ListingParams,
   locale: Locale,
   currency: CurrencyCode,
   country: CountryCode = DEFAULT_COUNTRY,
 ): Promise<ListingDTO> {
+  // 11-security.md §11: a NUL byte in q/categoryPath/brandSlug/a filter key or value (reachable
+  // via a URL query string or path segment — `parseListingParams` and the category/brand pages
+  // don't strip it) makes Postgres reject the whole query with "invalid byte sequence for
+  // encoding UTF8", turning an ordinary malformed search into an unhandled 500. Strip it here,
+  // the one place everything converges, so every caller is covered regardless of which URL part
+  // it arrived through.
+  const stripNul = (s: string) => s.replaceAll('\u0000', '');
+  const params: ListingParams = {
+    ...rawParams,
+    ...(rawParams.q !== undefined ? { q: stripNul(rawParams.q) } : {}),
+    ...(rawParams.categoryPath !== undefined ? { categoryPath: stripNul(rawParams.categoryPath) } : {}),
+    ...(rawParams.brandSlug !== undefined ? { brandSlug: stripNul(rawParams.brandSlug) } : {}),
+    filters: Object.fromEntries(
+      Object.entries(rawParams.filters).map(([key, values]) => [stripNul(key), values.map(stripNul)]),
+    ),
+  };
   const rate = await getRate(currency);
   const wh = await warehouseIdsForCountry(country);
   const input: ListingSqlInput = {

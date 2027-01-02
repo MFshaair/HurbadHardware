@@ -20,7 +20,7 @@ interface OtpChallenge {
   createdAt: number;
 }
 
-function otpKey(phone: string): string {
+export function otpRedisKey(phone: string): string {
   return redisKey('otp', phone);
 }
 function cooldownKey(phone: string): string {
@@ -74,7 +74,7 @@ export async function requestOtp(input: RequestOtpInput): Promise<RequestOtpResu
     channel: input.channel,
     createdAt: Date.now(),
   };
-  await kv.set(otpKey(phone), challenge, OTP_TTL_SECONDS);
+  await kv.set(otpRedisKey(phone), challenge, OTP_TTL_SECONDS);
 
   const order: NotificationChannel[] = input.channel === 'WHATSAPP' ? ['WHATSAPP', 'SMS'] : ['SMS'];
   let channelUsed: NotificationChannel | null = null;
@@ -93,12 +93,12 @@ export async function requestOtp(input: RequestOtpInput): Promise<RequestOtpResu
     logger.warn('otp send failed, trying next channel', { channel, phone });
   }
   if (!channelUsed) {
-    await kv.del(otpKey(phone));
+    await kv.del(otpRedisKey(phone));
     throw new AppError('INTERNAL', 'Could not send the verification code');
   }
 
   await kv.set(cooldownKey(phone), 1, OTP_RESEND_COOLDOWN_SECONDS);
-  await kv.set(otpKey(phone), { ...challenge, channel: channelUsed }, OTP_TTL_SECONDS);
+  await kv.set(otpRedisKey(phone), { ...challenge, channel: channelUsed }, OTP_TTL_SECONDS);
   logger.info('otp requested', { phone, channel: channelUsed });
   return { resendAfterSeconds: OTP_RESEND_COOLDOWN_SECONDS, channelUsed };
 }
@@ -117,22 +117,22 @@ export async function verifyOtp(
   const byPhone = await rateLimit('otp:verify:phone', phone);
   if (!byPhone.success) throw new AppError('RATE_LIMITED', 'Too many attempts');
 
-  const challenge = await kv.get<OtpChallenge>(otpKey(phone));
+  const challenge = await kv.get<OtpChallenge>(otpRedisKey(phone));
   if (!challenge) throw new AppError('OTP_EXPIRED', 'The code has expired. Request a new one.');
   if (challenge.attempts >= OTP_MAX_ATTEMPTS)
     throw new AppError('OTP_LOCKED', 'Too many wrong codes. Request a new one.');
 
   if (hashCode(input.code) !== challenge.hash) {
-    const ttl = await kv.ttl(otpKey(phone));
+    const ttl = await kv.ttl(otpRedisKey(phone));
     await kv.set(
-      otpKey(phone),
+      otpRedisKey(phone),
       { ...challenge, attempts: challenge.attempts + 1 },
       ttl > 0 ? ttl : OTP_TTL_SECONDS,
     );
     throw new AppError('OTP_INVALID', 'That code is not correct');
   }
 
-  await kv.del(otpKey(phone));
+  await kv.del(otpRedisKey(phone));
   logger.info('otp verified', { phone });
   return { phone, channel: challenge.channel };
 }
