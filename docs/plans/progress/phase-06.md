@@ -911,3 +911,69 @@ see below). Also, while chasing the budget: `src/components/ui/markdown.tsx` (sp
 - Full gate green: typecheck, lint, 664 unit tests, 499 integration tests, i18n:check, build, and
   e2e (`catalog.spec.ts` 26/26, `journeys/08`+`09` 4/4 after the auth-state fix; full suite run
   separately to confirm no other regression from the five image-component edits above).
+
+## Task 21 — `loading.tsx` coverage and cache-tag audits — DONE
+
+`scripts/check-loading.ts`, `scripts/check-caching.ts`,
+`tests/unit/scripts/check-loading.test.ts`, `tests/unit/scripts/check-caching.test.ts`, 15 new
+`loading.tsx` files (listed below). Modified: `package.json` (`check:loading`, `check:caching`).
+
+- Both scripts' 8 unit tests passed verbatim against the plan's own implementation. `pnpm
+  check:caching` reported 0 findings against the real codebase (19 query files, 19 service
+  files) — every `unstable_cache` call already tags correctly and every cached-entity mutation
+  already calls `revalidateTag`, so no fixes were needed there at all.
+- `pnpm check:loading` found 17 route segments missing a `loading.tsx`: every `(account)/**`
+  page, all three `(auth)/sign-in*` pages, `(checkout)/checkout/pay/[orderId]`,
+  `(checkout)/order/[orderNumber]/confirmation`, `(product)/p/[slug]` (reused the page's own
+  existing `product-skeleton.tsx` via a one-line re-export rather than duplicating it),
+  `(shop)/[...rest]`, `(shop)/compare`, `(shop)/offline`, `(shop)/track`. Wrote a skeleton for
+  each, matching its own layout (the shared `(account)/layout.tsx` and `(auth)/layout.tsx` shells
+  already provide the nav/chrome, so each page's own `loading.tsx` only needed to cover its inner
+  content area).
+- **A real Next.js 15.5 behaviour, found only by actually curling the built routes (not by the
+  plan's own unit tests, which can't see it): giving a route a `loading.tsx` — its own, or one
+  inherited from any ancestor segment — makes Next insert a route-level Suspense boundary that
+  starts streaming, and commits an HTTP 200, *before* a page further down that throws
+  `notFound()`/`redirect()`/`permanentRedirect()` actually runs.** The real HTTP status silently
+  becomes 200 regardless of what the thrown control-flow signal asked for. First caught by
+  `tests/e2e/catalog.spec.ts`'s "an old slug redirects permanently" test turning red right after
+  adding `(product)/p/[slug]/loading.tsx` (confirmed reproducible with `--repeat-each=3`, and with
+  a from-scratch `rm -rf .next && pnpm build`, ruling out any caching explanation); removing just
+  that one file made the 308 come back immediately, and adding it back broke it again — checked
+  with a `git worktree` at the pre-Task-19 commit plus a `console.error` inside the page to rule
+  out every other Task 19/20 change (the bundle-analyzer webpack hook, the `Markdown`
+  `next/dynamic` split) as the cause before landing on `loading.tsx` itself. A
+  `generateMetadata`-based fix (doing the redirect check there instead, since metadata
+  traditionally resolves before the body streams) did **not** work — Next evidently starts body
+  streaming concurrently with metadata resolution, not strictly after it.
+  - Confirmed this does **not** affect a `redirect()` inside a parent *layout component* — every
+    `(account)/**` page's own unauthenticated-redirect branch is dead code in practice (the
+    shared `(account)/layout.tsx`'s identical `auth()` check already redirects first, before the
+    page or its `loading.tsx` Suspense boundary is ever reached) — confirmed by curling
+    `/en/account` and `/en/account/addresses` unauthenticated and getting a real 307 in both
+    cases, loading.tsx notwithstanding.
+  - Withheld `loading.tsx` for the two routes where adding it demonstrably caused this exact
+    regression: `(product)/p/[slug]` (renamed-product redirect) and
+    `(checkout)/order/[orderNumber]/confirmation` (invalid-order 404). `check-loading.ts` has an
+    `IGNORED_ROUTES` set (alongside the existing `IGNORED_TOP_LEVEL`) documenting exactly why,
+    with a unit test pinning both exclusions.
+  - **While chasing this, found three more routes that return the same wrong 200 — but already
+    did so before this task touched anything, confirmed against the pre-Task-19 worktree**:
+    `(shop)/[...rest]` and `(shop)/offline` inherit it from the pre-existing
+    `(shop)/loading.tsx`, and `(checkout)/checkout/pay/[orderId]` inherits it from the
+    pre-existing `(checkout)/checkout/loading.tsx` — both ancestor files predate this entire
+    phase. Also found `(account)/account/orders/[orderNumber]`'s own `notFound()` (for an order
+    that doesn't exist or isn't the signed-in customer's) *already* returns 200 at that same
+    pre-Task-19 commit, with **no** `loading.tsx` anywhere in its ancestry at all — a pre-existing
+    bug unrelated to `loading.tsx` entirely, root cause not investigated further (out of this
+    task's scope; written up here rather than silently left for someone to rediscover, since it's
+    a real soft-404 security/SEO concern — an inaccessible order should 404, not 200 — on a par
+    with Task 18's JSON-LD finding, just not this phase's to fix). Restored `loading.tsx` for all
+    four of these routes regardless, since doing so doesn't make any of the three pre-existing
+    bugs any worse, and still gives every other page under their ancestry a real skeleton.
+- All 5 + 4 new unit tests pass (`check-loading.test.ts`, `check-caching.test.ts`). Full gate
+  green: typecheck, lint, 673 unit tests, 499 integration tests, i18n:check, build, plus targeted
+  e2e re-verification of every affected route by curling a real, freshly built+reseeded server
+  directly for its raw HTTP status (308/404/307 as appropriate) rather than trusting only
+  Playwright's content assertions, since this whole bug class is invisible to a test that just
+  checks rendered text after following redirects.
