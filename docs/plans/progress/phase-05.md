@@ -810,3 +810,66 @@ Two real bugs caught by `tsc`/`next build`, not by the test runner:
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 132 files/643 tests; `pnpm
 test:int` 83 files/494 tests; `pnpm build` clean, `/admin/reports` compiling as a real (non-bloated)
 client route.
+
+## Task 24 — Dashboard: KPI tiles, charts and action lists (D1) (HRN-158) — DONE
+
+Commit: `03f795d`
+
+This project had no charting library at all (`recharts` wasn't in `package.json`); added it
+(`recharts@3.11.3`) since the task needs one. Recharts v3's `Tooltip` `formatter` prop type is
+stricter than what the plan's draft assumed (`value: ValueType | undefined`, not a bare `number`) —
+fixed by accepting the inferred param and coercing with `Number(value)`.
+
+Real bug in the plan's own `getDashboard` draft: `ordersToday` counted every order created today
+regardless of status, while every other KPI (`revenueTodayUsdCents`, `revenue7dUsdCents`, etc.)
+correctly excludes non-revenue statuses via `revenueWhere` — caught immediately by the plan's own
+test (expected 1, got 2, because the test's `CANCELLED` order created "today" was being counted).
+Fixed by adding `...revenueWhere` to that one `db.order.count()` call, matching the pattern already
+used for `ordersLast30`.
+
+Before writing any chart code, read the repo-mandated `dataviz` skill (its instructions require
+this before the first line of chart code or color choice). Two of its non-negotiables were directly
+violated by the plan's own `RevenueChart`/`RevenueByCountryChart` drafts: (1) "never a dual-axis
+chart" — the plan's `RevenueChart` put revenue and order-count on two independently-scaled y-axes
+in one chart; split into two single-axis line charts instead (`RevenueChart.tsx` now renders both,
+stacked). (2) For "compare the parts with each other, rank them" (5 countries' revenue), the skill
+explicitly calls for ranked horizontal bars, one hue, largest first — not a donut/pie, which can't
+be colored safely past 3 categorical slots under all-pairs CVD comparison and isn't the right form
+for ranking anyway; replaced `RevenueByCountryChart`'s donut with a ranked horizontal bar chart.
+Also: the plan's `palette.ts` referenced `--color-brand`, `--color-line` and `--color-surface`,
+none of which exist in `globals.css` — replaced with the real shadcn aliases that actually flip
+between light/dark (`--color-border`, `--color-card`, `--color-foreground`,
+`--color-muted-foreground`), and simplified to two single hues (`--color-primary`,
+`--color-info`) since every chart here is a magnitude comparison (one hue), not a multi-series
+categorical chart needing a validated palette.
+
+Per the "start the dev server and use the feature in a browser" rule for UI changes: no admin
+sign-in flow exists yet for manual or e2e testing (no theme toggle in `/admin` either — Task 26
+is what adds RBAC/e2e coverage for this area), so verified by minting a real NextAuth v5 JWT
+session cookie directly (`next-auth/jwt`'s `encode`, matching the `jwt` callback's token shape) and
+driving the dashboard with Playwright. This caught a real, pre-existing bug predating this task
+(introduced in the `ec8c645` "sidebar, topbar, user menu" commit, well before Phase 5): `AdminLayout`'s
+root wrapper div sets `text-ink dark:bg-night` — the background flips to dark but the text color
+never gets its `dark:text-on-dark` pair, so every unstyled heading and link across the *entire*
+admin section (not just this page — confirmed identically on the pre-existing `/admin/customers`)
+renders near-illegible dark-on-dark. Fixed at the one real point of control (the layout's wrapper,
+not per-page) by adding `dark:text-on-dark`; screenshotted before and after to confirm. Reported
+this finding to the supervisor since it's a cross-cutting fix outside this task's own file list,
+even though low-risk.
+
+A second real bug surfaced only by re-running the full suite after a multi-day gap: Task 23's own
+`reports.test.ts` hardcoded `RANGE` to `2026-01-01..2027-01-01`; once the container's clock crossed
+into 2027-01-02, every test in that file started failing (`Payment.createdAt` always stamps the
+real wall clock — the factory has no override for it — so a fixed-year range is a time bomb).
+Fixed by computing `RANGE` relative to the real current year (`nowYear ± 5`) instead of a literal
+string.
+
+The plan's test draft also called `createOrder('DELIVERED', {...})` (positional status arg) and
+`createProduct({ stock: 1 })` (top-level `stock`, not nested under `variants`) — both wrong against
+the real factory signatures, same recurring pattern as earlier tasks; fixed to
+`createOrder({ status: 'DELIVERED', ... })` and `createProduct({ variants: [{ priceUsdCents, stock }] })`.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 133 files/650 tests; `pnpm
+test:int` 84 files/497 tests; `pnpm build` clean, `/admin` compiling as a real route; manually
+screenshotted in light and dark mode with seeded data (KPIs, both line charts, the status bar
+chart, the ranked country bar chart, and all four list sections all populated and legible).

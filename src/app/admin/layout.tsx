@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
         <ThemeProvider nonce={nonce}>
-          <div className="flex min-h-screen bg-cream text-ink dark:bg-night">
+          <div className="flex min-h-screen bg-cream text-ink dark:bg-night dark:text-on-dark">
             {/*
               A nested layout (e.g. the packing-slip print view) cannot opt out of this layout's
               own chrome in the App Router — a child route is always rendered inside its parent

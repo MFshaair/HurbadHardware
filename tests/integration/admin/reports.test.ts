@@ -7,10 +7,14 @@ import { getStorage } from '@/lib/providers';
 import { buildReport } from '@/features/admin/reports';
 import { adminExportOrdersCsv, adminExportSalesByProductCsv } from '@/features/admin/reports-actions';
 
-// A fixed absolute window expires: `createOrder()` defaults `createdAt` to the real clock, so a
-// hardcoded end date eventually falls behind "now" and every row drops out of range (confirmed
-// when the container's clock crossed into 2027-01-02, just past the original 2027-01-01 end).
-const RANGE = { dateFrom: '2020-01-01T00:00:00.000Z', dateTo: '2099-01-01T00:00:00.000Z' };
+// A wide, clock-relative window rather than a hardcoded year: Payment.createdAt always stamps
+// the real current time (the factory has no override for it), so a fixed-year range goes stale
+// the moment the container's clock crosses into the next year (as it did mid-session here).
+const nowYear = new Date().getUTCFullYear();
+const RANGE = {
+  dateFrom: new Date(Date.UTC(nowYear - 5, 0, 1)).toISOString(),
+  dateTo: new Date(Date.UTC(nowYear + 5, 0, 1)).toISOString(),
+};
 
 describe('reports', () => {
   beforeEach(async () => {
