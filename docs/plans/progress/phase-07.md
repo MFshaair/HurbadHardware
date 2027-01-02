@@ -363,3 +363,35 @@ Verification: `pnpm exec vitest run tests/integration/security/otp-bruteforce.te
 integration` 9/9 pass; `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 141 files/746 tests;
 `pnpm test:int` 90 files/568 tests; `pnpm build` clean (run because `src/features/auth/otp.ts`
 changed).
+
+## Task 8 — Secret grep script — DONE
+
+`scripts/check-secrets.ts`, `tests/unit/scripts/check-secrets.test.ts`. CI already had a basic
+inline `git grep` secret check and a separate `pnpm audit` step from an earlier phase; replaced the
+grep with `pnpm check:secrets`, kept `pnpm audit --prod --audit-level=high` immediately after (no
+duplication).
+
+Node's built-in `globSync` (`node:fs`) doesn't support `ignore`/`nodir` options under this
+project's `@types/node` version — the plan's draft assumed it did. Matches exactly why Phase 6's
+own `scripts/lib/source-scan.ts` (`listFiles`/`readSource`/`repoRoot`) exists and hand-walks the
+tree instead; reused it here too (an empty-string extension always matches via `.endsWith('')`, so
+`listFiles(root, [''])` walks every file), keeping this script consistent with `check-sql.ts` and
+the rest of this phase's new scripts.
+
+Running the real scanner against the whole tree found 52 false positives, all one shape: this
+project's own long-committed dev/test database URL
+(`postgresql://hurbad:hurbad@localhost:5432/hurbad`, appearing in `.env.example`, `.env.local`,
+`.env.test`, `ci.yml` and several progress docs) — a throwaway local credential, not a production
+secret, but indistinguishable from a real leaked one under the plan's literal pattern. Narrowed
+`url-credentials` with a negative lookahead excluding `localhost`/`127.0.0.1`/`0.0.0.0` hosts. A
+second, smaller false-positive class turned up once that first fix landed: `tests/unit/lib/
+db.test.ts`'s own `isSupabaseUrl()` fixtures use the placeholder `u:p@ep-cool-1...supabase.co` (and
+the same example is quoted in `docs/plans/phase-00-foundation.md`) — fixed generally, not with a
+file-specific exclusion, by requiring at least 3 characters of username and password (a real secret
+is never a single letter); neither change narrows what an actual leaked credential would still
+match. Added test cases locking in both exclusions. `pnpm check:secrets` now reports 0 findings
+against the real tree.
+
+Verification: `pnpm exec vitest run tests/unit/scripts/check-secrets.test.ts --project unit` 11/11
+pass; `pnpm check:secrets` OK, 0 findings; `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 142
+files/757 tests; `pnpm test:int` 90 files/568 tests.
