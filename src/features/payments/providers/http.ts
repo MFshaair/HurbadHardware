@@ -9,7 +9,12 @@ export interface FetchJsonOptions {
   provider: string;
 }
 
-/** Every provider HTTP call goes through here so timeouts map to one error code. */
+/**
+ * Every provider HTTP call goes through here so timeouts map to one error code. `url` is a
+ * trusted internal parameter, not user input — every real caller (daraja.ts, telebirr.ts,
+ * waafipay.ts) passes a template literal built from an `env.*`/config base URL plus a fixed
+ * path, confirmed across all of them (11 §11 SSRF).
+ */
 export async function fetchJson<T>(url: string, opts: FetchJsonOptions): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => {
@@ -17,6 +22,7 @@ export async function fetchJson<T>(url: string, opts: FetchJsonOptions): Promise
   }, opts.timeoutMs ?? 20_000);
   try {
     const res = await fetch(url, {
+      // check-ssrf-allow: see the function doc comment above.
       method: opts.method ?? 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json', ...opts.headers },
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),

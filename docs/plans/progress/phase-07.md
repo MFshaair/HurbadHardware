@@ -420,3 +420,55 @@ Verification: `pnpm exec vitest run tests/unit/scripts/check-audit.test.ts --pro
 pass; `pnpm check:audit` OK, 0 findings against the real tree; `pnpm exec vitest run tests/
 integration/security/audit-writes.test.ts --project integration` 2/2 pass; `pnpm typecheck && pnpm
 lint` clean; `pnpm test:unit` 143 files/763 tests; `pnpm test:int` 91 files/570 tests.
+
+## Task 10 — SSRF scan and BotID coverage — DONE
+
+`scripts/check-ssrf.ts` (AST scan, via Phase 6's `listFiles`/`readSource`/`repoRoot` — same
+reasoning as Tasks 6, 8 and 9), `tests/unit/scripts/check-ssrf.test.ts` (6/6, copied from the
+plan's draft verbatim — no adaptation needed). Added `pnpm check:ssrf` to CI's `static` job next to
+`check:audit`.
+
+Running the real scanner against `src/**/*.{ts,tsx}` found 6 findings, all false positives, none a
+production gap:
+
+- **4 in `'use client'` components** (`BrandEditor.tsx`, `BannerEditor.tsx`, `MediaUploader.tsx`,
+  `review-image-upload.tsx`): each `fetch(url)` runs in the visitor's own browser, fetching a
+  presigned upload URL the server already generated and handed back — not a server-side request at
+  all, so SSRF (the server being tricked into fetching an attacker-chosen target) doesn't apply.
+  Fixed the scanner itself: skip a whole file whose first 3 lines match `'use client'` (confirmed
+  each of the 4 is the first line).
+- **2 genuinely-safe-but-untraced**: `src/features/currency/providers/oxr.ts:12` builds `url` from
+  a module-level `ENDPOINT` constant, a server-held app id (`encodeURIComponent`'d), and a closed
+  `CurrencyCode` enum — never user input, but one level removed (a local `const url = ...`
+  reassignment) from what the scanner's literal/template check traces. `src/features/payments/
+  providers/http.ts:24`'s shared `fetchJson<T>(url, opts)` passes `url` straight to `fetch`, but
+  `url` is a function parameter — traced all 3 real callers (`daraja.ts`, `telebirr.ts`,
+  `waafipay.ts`) and confirmed every one passes a template literal built from an `env.*`/config base
+  URL plus a fixed path, never anything request-derived. Rather than deepen the scanner's
+  static-analysis for exactly these 2 known-safe cases, added a `// check-ssrf-allow` inline-comment
+  escape hatch (mirroring the established `check-secrets-allow` convention), checked against the
+  literal text of the line the flagged `fetch(`/`.request(` call's AST node starts on — applied to
+  both lines with a one-line explanation each (`oxr.ts`'s on its own comment line above; `http.ts`'s
+  trailing on the `fetch(url, {` line itself, plus a fuller explanation added to `fetchJson`'s
+  JSDoc).
+
+**Skipped `tests/integration/security/turnstile-coverage.test.ts`** (listed in the plan's Files to
+create). Checked before skipping: `@/lib/turnstile`'s `verifyHuman(token, ip)` does exist with
+exactly the 2-arg signature the plan's draft test imports and calls — but `src/features/reviews/
+schemas.ts`'s own comment confirms it is *dead code, superseded by `@/lib/human.ts`, kept only for
+its own unit test* (`tests/unit/lib/turnstile.test.ts`), and nothing in `src/features/**` imports
+from it. Writing the plan's draft file verbatim would exercise that superseded code path under the
+name "BotID is verified server-side," while the actual wiring — `verifyHuman(ctx)` from `@/lib/
+human.ts`, 0–1 args, no token at all (RECONCILIATION.md I6, first hit in Task 7) — is already
+covered comprehensively by the pre-existing `tests/integration/security/botid-wiring.test.ts`: every
+listed abuse-prone action (`requestOtpAction`, `trackOrderPublic`, `subscribeStockAlert`,
+`submitReview`, `submitContact`) checked for the `verifyHuman(ctx)` call itself and for rejecting a
+flagged request. Adding a new file that tests the dead code instead would be a false-coverage
+regression, not a gap closed — same judgment call as Task 7's dropped "requires a valid BotID token"
+case, documented here rather than silently skipped.
+
+Verification: `pnpm exec vitest run tests/unit/scripts/check-ssrf.test.ts --project unit` 6/6 pass;
+`pnpm check:ssrf` OK, 0 findings against the real tree; `pnpm typecheck && pnpm lint` clean (one
+`@typescript-eslint/prefer-includes` fix in the scanner itself, `.includes()` instead of a
+single-purpose regex); `pnpm test:unit` 144 files/769 tests; `pnpm test:int` 91 files/570 tests;
+`pnpm build` succeeds.

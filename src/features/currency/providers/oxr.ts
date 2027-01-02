@@ -9,7 +9,9 @@ export class OxrRateSource implements RateSource {
   async fetchUsdRates(codes: CurrencyCode[]): Promise<Record<CurrencyCode, number>> {
     const symbols = codes.filter((c) => c !== 'USD');
     const url = `${ENDPOINT}?app_id=${encodeURIComponent(this.appId)}&symbols=${symbols.join(',')}`;
-    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+    // url is built only from the module-level ENDPOINT constant, a server-held app id
+    // (encoded), and a closed CurrencyCode enum — never user input.
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) }); // check-ssrf-allow
     if (!res.ok) throw new Error(`OXR ${res.status}: ${await res.text()}`);
     const body = (await res.json()) as { rates?: Record<string, number> };
     const out = { USD: 1 } as Record<CurrencyCode, number>;
