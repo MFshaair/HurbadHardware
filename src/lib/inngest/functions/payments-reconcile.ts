@@ -10,6 +10,7 @@ export const CRON_SCHEDULES = {
   'currency/refresh-rates': '0 3 * * *',
   'users/scrub-deleted': '0 4 * * *',
   'loyalty/expire': '15 4 * * *',
+  'catalog/fbt-refresh': '30 3 * * *',
 } as const;
 
 export async function paymentsReconcileHandler({ step }: { step: StepLike }) {

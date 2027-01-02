@@ -873,3 +873,34 @@ Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 133 files/65
 test:int` 84 files/497 tests; `pnpm build` clean, `/admin` compiling as a real route; manually
 screenshotted in light and dark mode with seeded data (KPIs, both line charts, the status bar
 chart, the ranked country bar chart, and all four list sections all populated and legible).
+
+## Task 25 — `catalog/fbt-refresh` Inngest job (C11) (HRN-159) — DONE
+
+Commit: `eee3051`
+
+Clean task — `FrequentlyBoughtTogether`'s real schema (`@@id([productAId, productBId])`) matched
+the plan's draft exactly, including the `productAId_productBId` compound-key selector name. Added
+`'catalog/fbt-refresh': '30 3 * * *'` to the existing `CRON_SCHEDULES` single-source-of-truth map in
+`payments-reconcile.ts` (the established convention every other cron job already follows) rather
+than hardcoding the cron string again, and registered the new function in
+`src/lib/inngest/functions/index.ts`'s array (confirmed registered by the dev server's
+`GET /api/inngest` introspection endpoint reporting `function_count` incrementing 10 → 11).
+
+The plan's own test draft called `createOrder('DELIVERED', { createdAt: ..., productIds: [...] })`
+— both wrong: positional status arg (real factory takes one options object) and a `productIds`
+field that doesn't exist (the factory's `items` field takes `variantId`, not a bare product id).
+Fixed by creating each product's default variant via `db.productVariant.findFirstOrThrow` and
+passing `items: [{ variantId, quantity, unitPriceUsdCents }]`. The same `Promise.all`-races-the-
+shared-category/brand-upsert bug from Task 21 reappeared in this draft's `Promise.all([createProduct(...), ...])`
+calls (three this time); fixed the same way, by awaiting them sequentially.
+
+One cross-cutting fix outside this task's own file list: adding a new `CRON_SCHEDULES` entry broke
+a pre-existing, unrelated unit test (`tests/unit/lib/inngest/crons.test.ts`) that asserts the whole
+map with `toEqual` against a literal object — caught immediately by `pnpm test:unit`, not by this
+task's own new test. Updated that test's expected object to include the new entry, and added a
+`catalog/fbt-refresh runs the service in one step` case alongside the file's four existing
+per-handler cases, matching its established one-test-per-cron-job convention.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 133 files/651 tests; `pnpm
+test:int` 85 files/499 tests; `pnpm build` clean (no `src/app/**` changes, but run anyway for
+confidence).
