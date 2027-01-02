@@ -98,7 +98,11 @@ export const adminUpsertDeliveryZone = createAction({
       : await db.deliveryZone.findUnique({
           where: { country_city: { country: input.country, city: input.city } },
         });
-    if (before) ctx.audit.setBefore(serializeForAudit(before));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit(before));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     const after = before
       ? await db.deliveryZone.update({ where: { id: before.id }, data })
       : await db.deliveryZone.create({ data });
@@ -116,7 +120,11 @@ export const adminUpsertWarehouse = createAction({
     const before = id
       ? await db.warehouse.findUnique({ where: { id } })
       : await db.warehouse.findUnique({ where: { code: input.code } });
-    if (before) ctx.audit.setBefore(serializeForAudit(before));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit(before));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     const after = before
       ? await db.warehouse.update({ where: { id: before.id }, data })
       : await db.warehouse.create({ data });
@@ -150,7 +158,11 @@ export const adminUpsertStaffUser = createAction({
       where: { email: input.email },
       select: { id: true, role: true },
     });
-    if (before) ctx.audit.setBefore({ role: before.role });
+    if (before) {
+      ctx.audit.setBefore({ role: before.role });
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     const user = before
       ? await db.user.update({
           where: { id: before.id },

@@ -15,7 +15,11 @@ export const adminUpsertCoupon = createAction({
   },
   handler: async (input, ctx) => {
     const { before, after } = await upsertCoupon(input);
-    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit({ ...before }));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     ctx.audit.setAfter(serializeForAudit({ ...after }));
     return { id: after.id, code: after.code };
   },

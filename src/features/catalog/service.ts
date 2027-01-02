@@ -140,6 +140,16 @@ export async function adminUpsertProduct(
       const saved = v.id
         ? await tx.productVariant.update({ where: { id: v.id }, data })
         : await tx.productVariant.create({ data });
+      if (!v.id) {
+        // A brand-new variant needs a zero-stock InventoryLevel row per active warehouse: the
+        // admin inventory list reads from InventoryLevel (not ProductVariant), so without this a
+        // just-created variant can never be selected there for its first stock receipt.
+        const warehouses = await tx.warehouse.findMany({ where: { isActive: true }, select: { id: true } });
+        await tx.inventoryLevel.createMany({
+          data: warehouses.map((w) => ({ variantId: saved.id, warehouseId: w.id, onHand: 0 })),
+          skipDuplicates: true,
+        });
+      }
       keptVariantIds.push(saved.id);
     }
     // Variants removed in the editor are deleted only when nothing references them; otherwise deactivated.

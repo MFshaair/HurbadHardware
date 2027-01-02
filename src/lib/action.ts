@@ -30,7 +30,11 @@ export interface ActionContext {
   cartToken: string;
   ip: string;
   requestId: string;
-  audit: { setBefore(value: unknown): void; setAfter(value: unknown): void };
+  audit: {
+    setBefore(value: unknown): void;
+    setAfter(value: unknown): void;
+    setAction(action: AuditAction): void;
+  };
 }
 
 export interface CreateActionOptions<I extends z.ZodType, O> {
@@ -64,6 +68,7 @@ export function createAction<I extends z.ZodType, O>(
     const base = await resolveRequestContext({ persistCart: true });
     let before: unknown;
     let after: unknown;
+    let action: AuditAction | undefined;
     const ctx: ActionContext = {
       ...base,
       audit: {
@@ -72,6 +77,9 @@ export function createAction<I extends z.ZodType, O>(
         },
         setAfter: (v) => {
           after = v;
+        },
+        setAction: (a) => {
+          action = a;
         },
       },
     };
@@ -112,7 +120,7 @@ export function createAction<I extends z.ZodType, O>(
         const { writeAuditLog } = await import('@/features/admin/audit');
         await writeAuditLog({
           actorId: ctx.userId,
-          action: opts.audit.action,
+          action: action ?? opts.audit.action,
           entityType: opts.audit.entityType,
           entityId: opts.audit.entityId(input, output),
           before,
