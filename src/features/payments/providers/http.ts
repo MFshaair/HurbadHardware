@@ -21,8 +21,7 @@ export async function fetchJson<T>(url: string, opts: FetchJsonOptions): Promise
     controller.abort();
   }, opts.timeoutMs ?? 20_000);
   try {
-    const res = await fetch(url, {
-      // check-ssrf-allow: see the function doc comment above.
+    const res = await fetch(/* check-ssrf-allow: see the function doc comment above. */ url, {
       method: opts.method ?? 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json', ...opts.headers },
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
