@@ -23,3 +23,24 @@ export async function signInByOtp(page: Page, phone: string): Promise<void> {
   await page.getByRole('button', { name: 'Verify and sign in' }).click();
   await page.getByText('Enter the 6-digit code').waitFor({ state: 'detached' });
 }
+
+/**
+ * Signs in the seeded admin (`admin@hurbad.local`, prisma/seed) via the email magic-link flow,
+ * reading the link from /__fake/messages (PROVIDER_MODE=fake) the same way signInByOtp reads an
+ * OTP code. Staff-level actions require a strong amr (email/oauth), which this flow provides.
+ */
+export async function signInAsAdmin(page: Page): Promise<void> {
+  const email = 'admin@hurbad.local';
+  await page.goto('/en/sign-in?tab=email&next=/admin');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await page.waitForURL(/\/sign-in\/check-email/);
+
+  const res = await page.request.get(`/__fake/messages?to=${encodeURIComponent(email)}`);
+  const messages = (await res.json()) as FakeMessage[];
+  const last = messages.at(-1);
+  if (!last) throw new Error(`No fake magic-link message found for ${email}`);
+  const url = String(last.vars.url);
+
+  await page.goto(url);
+}

@@ -12,7 +12,11 @@ export const adminUpsertPromotion = createAction({
   audit: { entityType: 'Promotion', action: 'UPDATE', entityId: (_input, out: { id: string }) => out.id },
   handler: async (input, ctx) => {
     const { before, after, productId } = await upsertPromotion(input);
-    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit({ ...before }));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     ctx.audit.setAfter(serializeForAudit({ ...after }));
     if (productId) revalidateTag(`product:${productId}`);
     revalidateTag('catalog');

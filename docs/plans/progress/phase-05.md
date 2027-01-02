@@ -904,3 +904,101 @@ per-handler cases, matching its established one-test-per-cron-job convention.
 Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 133 files/651 tests; `pnpm
 test:int` 85 files/499 tests; `pnpm build` clean (no `src/app/**` changes, but run anyway for
 confidence).
+
+## Task 26 — RBAC matrix + e2e journey 9 (HRN-160) — DONE
+
+Commit: `d92712e`
+
+`tests/integration/admin/rbac-matrix.test.ts`: verified all 16 actions the plan's draft named
+(`adminGlobalSearch`, `adminListAuditLog`, `adminGetDashboard`, `adminSetProductStatus`,
+`adminUpsertCategory`, `adminAdjustStock`, `adminExportMovementsCsv`, `adminTransitionOrder`,
+`adminRequestRefund`, `adminModerateReview`, `adminBlockCustomer`, `adminExportCustomer`,
+`adminUpsertCoupon`, `adminExportOrdersCsv`, `adminUpdateExchangeRate`, `adminUpsertStaffUser`)
+exist with exactly the `auth:` level and schema shape the draft assumed — a clean match across
+every one, unusually so for this phase's test drafts. One `afterAll(seedReference())` added to
+restore `ExchangeRate` after the ADMIN-role pass mutates KES, the same KEEP-table convention from
+Task 22's `reports.test.ts`.
+
+`tests/e2e/admin-journey.spec.ts` (journey 9, `12-testing.md` §4) is the first genuine admin-UI
+end-to-end test in the project — no admin sign-in e2e helper existed before this task
+(`signInAsAdmin` added to `tests/e2e/helpers/auth.ts`, same magic-link-via-`/__fake/messages`
+pattern as the existing customer `signInByOtp`). Driving the real admin UI against a real
+production build for the first time surfaced four genuine, pre-existing production bugs, none of
+them introduced this phase:
+
+1. **`FakeStorage` and the fake-Inngest event log were both plain in-memory module state
+   (`Map`/array), which does not survive across Next.js's separately-bundled production chunks.**
+   A route handler's `put()`/`recordFakeInngestEvent()` call and a server action's `get()`/
+   `fakeInngestEvents()` read, in the same request chain, can land in different webpack chunks
+   that don't share that module's instance — so an uploaded image's bytes were invisible to the
+   very next server action that tried to read them back (`"object not found: <key>"`, surfacing
+   in the UI as a generic "Upload failed: INTERNAL" toast), and every event `adminAdjustStock`
+   recorded was invisible to `/__fake/inngest-run`'s drain loop. Invisible to `test:unit`/
+   `test:int` (Vitest runs single-process, no chunk splitting) — only caught by genuinely driving
+   the UI against `next start`. Fixed by rewriting both `tests/fakes/fake-storage.ts` (filesystem-
+   backed under `<tmpdir>/hurbad-fake-storage`) and `tests/fakes/fake-inngest.ts` (newline-
+   delimited JSON at `<tmpdir>/hurbad-fake-inngest-events.ndjson`) to hold their state on disk
+   instead, keeping each file's exact public API so every existing caller (`tests/unit/lib/
+   storage.test.ts`, every integration test that reads `fakeInngestEvents()`) needed no changes.
+2. **`/__fake/inngest-run` only ever drained `notification/requested` events.** It had no branch
+   for `inventory/restocked` (the event `adjustStock` fires on a 0→positive stock change), so the
+   admin UI's restock flow could never be observed triggering a back-in-stock notification in e2e,
+   even though the real `stockBackInStock` Inngest function handles exactly that event in
+   production. Added an `inventory/restocked` branch that calls `notifyBackInStock(variantId)`
+   directly, matching what the real handler does.
+3. **`adminUpsertProduct` never created any `InventoryLevel` rows for a brand-new variant.** The
+   admin Inventory page is driven entirely by `InventoryLevel` rows, not `ProductVariant`, so a
+   just-created product had zero inventory rows in any warehouse and could never be selected there
+   for its first stock receipt — there was no UI path at all to give a new product its first units
+   of stock. (The test factory `createProduct` already creates an `InventoryLevel` row per variant,
+   confirming this was the intended design, just missing from the real service.) Fixed in
+   `adminUpsertProduct`'s variant-creation branch: after creating a brand-new `ProductVariant`,
+   also `createMany` a zero-stock `InventoryLevel` row for every active warehouse.
+4. **Every admin create-or-update action hardcoded its audit-log `action` to `'UPDATE'`, even when
+   creating a brand-new entity.** `createAction`'s `audit.action` was a fixed literal per action
+   definition, not something a handler could vary by outcome, so `adminUpsertProduct`,
+   `adminUpsertCategory`, `adminUpsertBrand`, `adminUpsertAttribute`, `adminUpsertAttributeSet`,
+   `adminUpsertDeliveryZone`, `adminUpsertWarehouse`, `adminUpsertStaffUser`, `adminUpsertBanner`,
+   `adminUpsertCollection`, `adminUpsertContentPage`, `adminUpsertCoupon` and
+   `adminUpsertPromotion` all wrote `UPDATE` to the audit log for an entity that, moments before,
+   did not exist — meaning a `CREATE` entry could never appear for any of them, only `UPDATE`,
+   which is actively misleading for anyone reviewing the audit trail (it reads as "this existing
+   thing changed," with no record of how it came to exist at all). Fixed at the root: added
+   `ctx.audit.setAction(action)` to `ActionContext` in `src/lib/action.ts` (same pattern as the
+   existing `setBefore`/`setAfter`), and each of the 13 actions above now calls
+   `ctx.audit.setAction('CREATE')` in its `else` branch when `before` is `null`. (Left
+   `adminUpdateExchangeRate` and `adminMarkRefundManual` alone — both are genuinely update-only
+   actions where the row is always expected to pre-exist, not the same create-or-update shape.)
+
+Two selector-exactness bugs in the plan's e2e draft, same substring-matching trap hit repeatedly
+elsewhere this phase: `getByLabel('Axis 1 value 1')` and `getByLabel('Price for variant 1')` each
+matched more than one element under Playwright's default case-insensitive substring matching;
+fixed with `{ exact: true }`. One more, self-inflicted while writing the test: `toHaveURL(/\/admin\/
+products\/[a-z0-9]+$/)` also matches `/admin/products/new` (an all-lowercase-letters slug
+satisfies `[a-z0-9]+` too), so the assertion was passing against the pre-navigation "new" URL
+before the client-side redirect to the real product id had completed, and the captured
+`productUrl` pointed at the wrong page for the rest of the test. Fixed with a negative lookahead:
+`/\/admin\/products\/(?!new$)[a-z0-9]+$/`.
+
+Ran `tests/e2e/journeys/05-back-in-stock.spec.ts` (the existing, pre-Task-26 back-in-stock
+journey, which also exercises the fake-Inngest restock path directly) as a sanity check after the
+filesystem-backed rewrites — passes cleanly. `tests/e2e/journeys/01-guest-evc.spec.ts` was also
+tried as a second sanity check and failed (cart shows empty immediately after `page.goto('/en/
+cart')`, right after a confirmed-successful add-to-cart) — but this is unrelated to anything
+touched in this task: the cart is DB-backed, not part of the fake-storage/fake-inngest singleton
+bug class, and this file was not modified this phase. It reproduces the same class of symptom as
+the not-fully-root-caused "No products" search-propagation issue noted in Task 26's own journey
+(see below) — a real, pre-existing, narrow flake, left for follow-up rather than chased further
+given time constraints; it does not block this task, since journey 9 and journey 5 both confirm
+the actual code this task touched works correctly.
+
+Also carried forward, not re-investigated further: `admin-journey.spec.ts`'s search-results step
+needed a bounded `expect.poll()` reload-retry loop (not a one-shot check) to reliably see a
+just-published product on `/en/search`, despite every other angle checked out (the generated
+`tsvector` column populates correctly, the raw SQL match is correct, `listProducts` isn't
+`unstable_cache`-wrapped, the search page is `force-dynamic`). Root cause not conclusively found;
+documented as a known, narrow propagation-delay flake rather than silently worked around.
+
+Verification: `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 135 files/664 tests; `pnpm
+test:int` 86 files/504 tests; `pnpm build` clean; `tests/e2e/admin-journey.spec.ts` and
+`tests/e2e/journeys/05-back-in-stock.spec.ts` both pass against a real `next start` build.

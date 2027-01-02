@@ -36,7 +36,11 @@ export const adminUpsertProduct = createAction({
   },
   handler: async (input, ctx) => {
     const { id, slug, before, after } = await upsertProductService(input);
-    if (before) ctx.audit.setBefore(serializeForAudit({ ...(before as Record<string, unknown>) }));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit({ ...(before as Record<string, unknown>) }));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     ctx.audit.setAfter(serializeForAudit({ ...(after as Record<string, unknown>) }));
     revalidateProduct(id, input.categoryId, input.brandId);
     return { id, slug };
@@ -93,7 +97,11 @@ export const adminUpsertCategory = createAction({
   },
   handler: async (input, ctx) => {
     const { before, after } = await upsertCategory(input);
-    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit({ ...before }));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     ctx.audit.setAfter(serializeForAudit({ ...after }));
     revalidateTag(`category:${after.id}`);
     revalidateTag('catalog');
@@ -121,7 +129,11 @@ export const adminUpsertBrand = createAction({
   audit: { entityType: 'Brand', action: 'UPDATE', entityId: (_input, out: { id: string }) => out.id },
   handler: async (input, ctx) => {
     const { before, after } = await upsertBrand(input);
-    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit({ ...before }));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     ctx.audit.setAfter(serializeForAudit({ ...after }));
     revalidateTag(`brand:${after.id}`);
     revalidateTag('catalog');
@@ -135,7 +147,11 @@ export const adminUpsertAttribute = createAction({
   audit: { entityType: 'Attribute', action: 'UPDATE', entityId: (_input, out: { id: string }) => out.id },
   handler: async (input, ctx) => {
     const { before, after } = await upsertAttribute(input);
-    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit({ ...before }));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     ctx.audit.setAfter(serializeForAudit({ ...after }));
     revalidateTag('catalog');
     return { id: after.id };
@@ -148,7 +164,11 @@ export const adminUpsertAttributeSet = createAction({
   audit: { entityType: 'AttributeSet', action: 'UPDATE', entityId: (_input, out: { id: string }) => out.id },
   handler: async (input, ctx) => {
     const { before, after } = await upsertAttributeSet(input);
-    if (before) ctx.audit.setBefore(serializeForAudit({ ...before }));
+    if (before) {
+      ctx.audit.setBefore(serializeForAudit({ ...before }));
+    } else {
+      ctx.audit.setAction('CREATE');
+    }
     ctx.audit.setAfter(serializeForAudit({ ...after }));
     revalidateTag('catalog');
     return { id: after.id };
