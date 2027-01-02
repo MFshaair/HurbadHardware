@@ -17,6 +17,8 @@ describe('MarkdownField', () => {
     // actually activate — confirmed by first trying fireEvent.click, which left the preview
     // panel's data-state at "inactive".
     await userEvent.click(screen.getByRole('tab', { name: 'Preview' }));
-    expect(screen.getByRole('heading', { name: 'Hello' })).toBeInTheDocument();
+    // `Markdown` is `next/dynamic`-wrapped (Task 19): its content only appears once that lazy
+    // chunk resolves.
+    expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument();
   });
 });

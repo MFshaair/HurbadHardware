@@ -1,9 +1,11 @@
+import bundleAnalyzer from '@next/bundle-analyzer';
 import { withSentryConfig } from '@sentry/nextjs';
 import withSerwistInit from '@serwist/next';
 import { withBotId } from 'botid/next/config';
 import createNextIntlPlugin from 'next-intl/plugin';
 import type { NextConfig } from 'next';
 const withNextIntl = createNextIntlPlugin('./src/lib/i18n/request.ts');
+const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === 'true' });
 const withSerwist = withSerwistInit({
   swSrc: 'src/app/sw.ts',
   swDest: 'public/sw.js',
@@ -48,9 +50,23 @@ const nextConfig: NextConfig = {
       ],
     },
   ],
+  // `@sentry/nextjs`'s client always pushes `browserTracingIntegration()` into its default
+  // integrations (see its own client/index.js) regardless of `tracesSampleRate`'s value — it is
+  // only tree-shaken out when the build defines `__SENTRY_TRACING__` as `false`. Unshaken, that
+  // integration and its ~45 concatenated dependency modules alone are ~124 kB gzipped — more
+  // than two thirds of the whole 180 kB budget (01-product-spec.md §6) — on every single route,
+  // since it's loaded from the root `instrumentation-client.ts`. Error capture (`Sentry.init`,
+  // `captureException`, `beforeSend` scrubbing) is unaffected; only the heavier client-side
+  // performance-tracing instrumentation is dropped from the bundle.
+  webpack: (config, { isServer, webpack }) => {
+    if (!isServer) {
+      config.plugins.push(new webpack.DefinePlugin({ __SENTRY_TRACING__: JSON.stringify(false) }));
+    }
+    return config;
+  },
 };
 export default withSerwist(
-  withSentryConfig(withBotId(withNextIntl(nextConfig)), {
+  withSentryConfig(withBotId(withNextIntl(withBundleAnalyzer(nextConfig))), {
     org: process.env.SENTRY_ORG,
     project: process.env.SENTRY_PROJECT,
     silent: true,

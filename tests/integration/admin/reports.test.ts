@@ -7,7 +7,10 @@ import { getStorage } from '@/lib/providers';
 import { buildReport } from '@/features/admin/reports';
 import { adminExportOrdersCsv, adminExportSalesByProductCsv } from '@/features/admin/reports-actions';
 
-const RANGE = { dateFrom: '2026-01-01T00:00:00.000Z', dateTo: '2027-01-01T00:00:00.000Z' };
+// A fixed absolute window expires: `createOrder()` defaults `createdAt` to the real clock, so a
+// hardcoded end date eventually falls behind "now" and every row drops out of range (confirmed
+// when the container's clock crossed into 2027-01-02, just past the original 2027-01-01 end).
+const RANGE = { dateFrom: '2020-01-01T00:00:00.000Z', dateTo: '2099-01-01T00:00:00.000Z' };
 
 describe('reports', () => {
   beforeEach(async () => {
