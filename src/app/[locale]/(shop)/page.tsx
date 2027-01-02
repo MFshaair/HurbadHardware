@@ -44,7 +44,7 @@ export default async function HomePage({ params }: Props) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={jsonLdScript(
-          organizationJsonLd('Hurbad Hardware', absoluteUrl('/icon-512.png')),
+          organizationJsonLd('Hurbad Hardware', absoluteUrl('/icons/icon-512.png')),
         )}
       />
 
