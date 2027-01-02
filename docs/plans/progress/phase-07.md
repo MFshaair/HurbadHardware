@@ -308,3 +308,58 @@ integration` 35/35 pass; `pnpm exec vitest run tests/unit/scripts/check-sql.test
 unit` 6/6 pass; `pnpm check:sql` OK, 0 findings against the real tree; `pnpm typecheck && pnpm
 lint` clean; `pnpm test:unit` 141 files/746 tests; `pnpm test:int` 89 files/559 tests; `pnpm build`
 clean (run because `src/features/catalog/queries.ts` changed).
+
+## Task 7 — OTP brute-force test — DONE
+
+Wrote `tests/integration/security/otp-bruteforce.test.ts`, adapted in several real ways:
+
+1. **The plan's own draft literally contains `(no token — BotID): 'ok'` as an object key** —
+   a reconciliation marker, not real code, left over from the plan's own authoring. This phase's
+   text assumes Cloudflare Turnstile (`requestOtpSchema` carrying a token field); the real,
+   already-built mechanism is Vercel BotID (`verifyHuman(ctx)` in `src/lib/human.ts`, invisible,
+   no client token, gated in fake mode by an `x-fake-bot: 1` header) — and a prior phase already
+   shipped full test coverage for this exact thing in `tests/integration/security/
+   botid-wiring.test.ts` (its own header comment names the same reconciliation, "I6"), including
+   `requestOtpAction` specifically. Dropped the redundant "requires a valid BotID token" case
+   entirely rather than re-test an already-covered mechanism incorrectly.
+2. **`requestOtp`/`verifyOtp` are plain service functions taking explicit `phone`/`channel`/
+   `locale`/`ip` (or `phone`/`code`) objects** — not the exported action (`requestOtpAction`, a
+   different name from the plan's assumed `requestOtp`), and not positional arguments
+   (`verifyOtp(phone, code)`). This matches the established, already-proven pattern in `tests/
+   integration/auth/sign-in.test.ts`, which this file follows directly — no `ctx.ts`/action-context
+   mocking needed at all, since these functions need none.
+3. **`verifyOtp` never touches the `User` table** — its own doc comment says so: "the Auth.js
+   credentials provider then upserts the User." Dropped the plan's `db.user` assertions (already
+   covered by `sign-in.test.ts`) and scoped this suite to what `verifyOtp`/`requestOtp` themselves
+   guarantee.
+4. **`fakeChannelMessages` doesn't exist; the real export is `fakeMessages()`** (a function, from
+   `@tests/fakes/fake-channel`), and the code lives in `vars.code`, not a rendered text `body` a
+   regex has to dig out of.
+5. **The OTP challenge/cooldown key builder was a local, unexported `otpKey`/`cooldownKey`**, not
+   the plan's assumed `otpRedisKey`. The plan's own Step 3 anticipated needing to export this (for
+   this test and a later runbook); renamed and exported `otpKey` → `otpRedisKey` in
+   `src/features/auth/otp.ts` to match — a pure rename, same behaviour, all 8 call sites updated.
+6. **Investigated whether OTP logging leaks the phone/code before writing a flawed test that
+   would never have caught it**: spying on `logger.info` with `mockImplementation` (the plan's own
+   draft) replaces the function outright, bypassing `src/lib/logger.ts`'s own `redact()` step
+   (keyed on field names — `phone`/`to`/`recipient` get `maskPhone()`'d, `code`/`otp` get fully
+   redacted) that runs *inside* `info()`'s real implementation. That pipeline already exists and
+   already works (confirmed directly in this run's own log output: `"phone":"+2526****001"`) — no
+   production fix was needed here, only a correct test: spied on the actual output sink
+   (`process.stdout.write`) instead, so the assertion exercises the real redaction end to end.
+7. **Upstash's rate limiters and the OTP/cooldown Redis keys are not reset by `truncateAll()`**
+   (Postgres-only) and persist for the whole `singleFork` test process. The plan's draft reuses one
+   `PHONE`/`IP` pair across every test case, which — once adapted to call the real service
+   functions directly instead of an HTTP-level action — caused the shared 60 s cooldown and the
+   3-per-10-min/10-per-hour counters to leak between test cases (observed directly: "enforces 3
+   requests" got 2, "10/hour" got 7, later cases hit `OTP_RESEND_TOO_SOON` from an earlier case's
+   leftover cooldown). Fixed the same way `sign-in.test.ts` avoids this: a per-file counter
+   generating a never-repeated phone and IP for every test case, rather than sharing one pair.
+
+No production code needed any behaviour change — `otpRedisKey`'s rename is the only non-test edit,
+and it's a pure rename.
+
+Verification: `pnpm exec vitest run tests/integration/security/otp-bruteforce.test.ts --project
+integration` 9/9 pass; `pnpm typecheck && pnpm lint` clean; `pnpm test:unit` 141 files/746 tests;
+`pnpm test:int` 90 files/568 tests; `pnpm build` clean (run because `src/features/auth/otp.ts`
+changed).
