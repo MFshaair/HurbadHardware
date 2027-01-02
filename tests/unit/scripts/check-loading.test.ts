@@ -35,10 +35,20 @@ describe('findRoutesWithoutLoading', () => {
     expect(findRoutesWithoutLoading(root)).toEqual([]);
   });
 
-  it('ignores the two routes where adding loading.tsx would break a real notFound()/redirect() (see comment)', () => {
+  it('ignores every route where adding loading.tsx would break a real notFound()/redirect() (see comment)', () => {
     const root = app([
       { dir: '[locale]/(product)/p/[slug]', files: ['page.tsx'] },
       { dir: '[locale]/(checkout)/order/[orderNumber]/confirmation', files: ['page.tsx'] },
+      { dir: '[locale]/(checkout)/checkout', files: ['page.tsx'] },
+      { dir: '[locale]/(checkout)/checkout/pay/[orderId]', files: ['page.tsx'] },
+      { dir: '[locale]/(shop)', files: ['page.tsx'] },
+      { dir: '[locale]/(shop)/[...rest]', files: ['page.tsx'] },
+      { dir: '[locale]/(shop)/offline', files: ['page.tsx'] },
+      { dir: '[locale]/(shop)/b/[slug]', files: ['page.tsx'] },
+      { dir: '[locale]/(shop)/c/[...slug]', files: ['page.tsx'] },
+      { dir: '[locale]/(account)/account', files: ['page.tsx'] },
+      { dir: '[locale]/(account)/account/orders', files: ['page.tsx'] },
+      { dir: '[locale]/(account)/account/orders/[orderNumber]', files: ['page.tsx'] },
     ]);
     expect(findRoutesWithoutLoading(root)).toEqual([]);
   });

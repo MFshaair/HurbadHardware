@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { REVIEW_SORTS } from './constants';
 
-export const REVIEW_SORTS = ['recent', 'helpful', 'rating_desc', 'rating_asc'] as const;
-export type ReviewSort = (typeof REVIEW_SORTS)[number];
+export { REVIEW_SORTS, type ReviewSort } from './constants';
 
 export const listReviewsSchema = z.object({
   productId: z.cuid2(),

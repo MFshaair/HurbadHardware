@@ -9,31 +9,53 @@ const IGNORED_TOP_LEVEL = new Set(['api', 'admin', '%5F%5Ffake']);
 
 /**
  * Routes excluded individually, by their path relative to `src/app`. Task 21 found a real
- * Next.js 15.5 conflict, confirmed empirically both ways (adding, then removing, the file and
- * curling the real route each time) and isolated against a worktree at the pre-Task-19 commit to
- * rule out everything else this phase touched: a `loading.tsx` — the page's own sibling, or one
- * on any ancestor segment, since Next's loading state is inherited down the tree until a more
- * specific one overrides it — makes Next insert a route-level Suspense boundary that starts
- * streaming (committing an HTTP 200) before a page further down that throws
- * `notFound()`/`redirect()`/`permanentRedirect()` runs, turning a real 301/404 into a silent 200.
- * Confirmed this does NOT affect a `redirect()` in a parent *layout* (e.g. every `(account)/**`
- * page's own unauthenticated-redirect branch is dead code in practice — the shared layout's
- * identical check already redirects first, before the page or any loading.tsx Suspense boundary
- * is ever reached) — only a control-flow call inside a page component itself is affected, and
- * only the two routes below actually regressed this way when this task gave them a loading.tsx:
- * renamed-product URLs (`(product)/p/[slug]`, whose own body does the redirect) and an
- * inaccessible order's confirmation page (`(checkout)/order/[orderNumber]/confirmation`).
- * Three further cases were investigated the same way and turned out NOT to be this task's doing:
- * `(shop)/[...rest]`, `(shop)/offline` and `(checkout)/checkout/pay/[orderId]` already returned
- * 200 instead of 404 at the pre-Task-19 commit (their ancestors `(shop)/loading.tsx` and
- * `(checkout)/checkout/loading.tsx` already existed), and `(account)/account/orders/
- * [orderNumber]`'s own `notFound()` already returned 200 there even with every loading.tsx this
- * task added removed — so giving all four their own loading.tsx changes nothing either way; see
- * the phase-06 progress note for those pre-existing findings, which are out of this task's scope.
+ * Next.js 15.5 conflict, confirmed empirically (adding and removing `loading.tsx` files and
+ * curling the real route each time, against a clean build with no stray server processes): a
+ * `loading.tsx` — the page's own sibling, OR one on ANY ancestor segment, including one that a
+ * more specific sibling "overrides" — makes Next insert a route-level Suspense boundary that
+ * starts streaming (committing an HTTP 200) before a page further down that throws
+ * `notFound()`/`redirect()`/`permanentRedirect()` runs, turning a real 301/307/404 into a silent
+ * 200. There is no placement that avoids this for a page that both needs the real status code
+ * and has any `loading.tsx` anywhere in its ancestry — confirmed not fixable by moving the check
+ * into a `generateMetadata` (Next evidently starts body streaming concurrently with metadata
+ * resolution, not after it) or into a parent layout component (a manual or file-based Suspense
+ * wrapping the check has the identical problem; only a *layout's own* control-flow call, which
+ * runs with no Suspense of its own in between, is safe — see the `(account)/**` note below).
+ *
+ * An initial investigation (first written up here) concluded wrongly that four of these routes
+ * were pre-existing bugs outside this task's own changes, based on a flawed manual test fixture
+ * (an order number containing a `1`, which fails this app's own `HH-\d{6}-[A-Z2-7]{5}` pattern
+ * and so never reached the real `notFound()` code path at all). Revisited end to end: every
+ * route below is this same bug, full stop, each confirmed by removing every `loading.tsx` in its
+ * real ancestry and re-testing with a valid, genuinely-nonexistent identifier. Two more instances
+ * (`(shop)/b/[slug]`, `(shop)/c/[...slug]`) were found this same way, entirely pre-existing since
+ * Phase 1 and never caught before because nothing had ever curled their raw HTTP status.
+ *
+ * Confirmed this does NOT affect a `redirect()`/`notFound()` called directly inside a parent
+ * *layout* component, as opposed to a page: every `(account)/**` page's own unauthenticated-
+ * redirect branch is genuinely dead code — the shared `(account)/layout.tsx`'s identical check
+ * already redirects first, with no Suspense boundary of the layout's own in between, before the
+ * page (or the page's own loading.tsx) is ever reached — confirmed by curling `/en/account` and
+ * `/en/account/addresses` unauthenticated and getting a real 307 in both cases regardless of
+ * whichever of those pages' own `loading.tsx` exists. That is why `account/addresses`,
+ * `account/loyalty`, `account/notifications`, `account/settings` and `account/wishlist` keep
+ * their own `loading.tsx` safely, while `account` (the overview page, no control-flow risk of its
+ * own, but an ancestor of `account/orders/[orderNumber]`) and `account/orders` (the list page,
+ * same reason, ancestor of the same route) do not.
  */
 const IGNORED_ROUTES = new Set([
   '[locale]/(product)/p/[slug]',
   '[locale]/(checkout)/order/[orderNumber]/confirmation',
+  '[locale]/(checkout)/checkout',
+  '[locale]/(checkout)/checkout/pay/[orderId]',
+  '[locale]/(shop)',
+  '[locale]/(shop)/[...rest]',
+  '[locale]/(shop)/offline',
+  '[locale]/(shop)/b/[slug]',
+  '[locale]/(shop)/c/[...slug]',
+  '[locale]/(account)/account',
+  '[locale]/(account)/account/orders',
+  '[locale]/(account)/account/orders/[orderNumber]',
 ]);
 
 /** 10-design-system.md §6: every storefront route segment needs a loading.tsx skeleton. */

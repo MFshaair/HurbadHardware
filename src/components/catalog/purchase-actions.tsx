@@ -1,14 +1,24 @@
 'use client';
 
 import { MessageCircle } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { AskAiButton } from '@/components/assistant/ask-ai-button';
 import { CompareButton } from '@/components/compare/compare-button';
 import { AddToCartButton } from '@/components/cart/add-to-cart-button';
 import { WishlistButton } from '@/components/wishlist/wishlist-button';
-import { StockAlertDialog } from '@/components/catalog/stock-alert-dialog';
 import { Button } from '@/components/ui/button';
 import type { Availability } from '@/features/catalog/dto';
+
+/**
+ * `StockAlertDialog` (its trigger button too, not only its `Dialog`) only ever renders for an
+ * out-of-stock variant, so it — and the Radix `Dialog` runtime it needs — is split into its own
+ * lazily-fetched chunk (Task 19/24, 01-product-spec.md §6's 180 kB budget) rather than shipping
+ * that runtime to every product-page visitor, in-stock products included.
+ */
+const StockAlertDialog = dynamic(() =>
+  import('@/components/catalog/stock-alert-dialog').then((m) => m.StockAlertDialog),
+);
 
 export interface PurchaseActionsProps {
   productId: string;

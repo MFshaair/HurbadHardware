@@ -1259,3 +1259,149 @@ validate:jsonld — http://localhost:3000/en/p/samsung-galaxy-s25-256gb: 3 JSON-
   `notFound()` for an inaccessible order already returned 200 even with no `loading.tsx` anywhere
   in its ancestry at all — a real soft-404 issue on a par with Task 18's JSON-LD gap, worth a
   dedicated follow-up task to root-cause and fix.
+
+## Follow-up (2027-01-02) — `loading.tsx` full fix and bundle-budget rework
+
+Directed by the supervisor after Phase 6 completion: fix all `loading.tsx`/`notFound()` bugs
+(not just the 4 named above) and make real progress on the `check:bundle` gap without cutting a
+user-facing correctness or security feature if at all possible.
+
+### `loading.tsx` — the true scope was 12 routes, not 4
+
+Revisiting Task 21's own note above found it under-scoped in two ways, one of them a real mistake
+in the original investigation:
+
+- **A flawed test fixture produced a wrong conclusion.** Task 21 tested
+  `(account)/account/orders/[orderNumber]` with the order number `HH-000000-NOPE1`, concluded this
+  route's 200-instead-of-404 was "pre-existing, unrelated to `loading.tsx`." That fixture contains
+  a `1`, which fails this app's own order-number pattern (`/^HH-\d{6}-[A-Z2-7]{5}$/`, a base32-style
+  alphabet excluding `0`/`1`/`8`/`9` and confusable letters) before ever reaching the real
+  `ORDER_NOT_FOUND`/`notFound()` path — it was hitting a thrown `AppError`/`VALIDATION_ERROR`
+  instead. Retested with a validly-formatted but genuinely nonexistent order number
+  (`HH-270102-ABCDE`): this **is** the same bug after all.
+- **A systematic audit (every `page.tsx` under `src/app/[locale]` with a `notFound()`/`redirect()`
+  call, walking its full directory ancestry for any `loading.tsx`) found 12 affected routes, not
+  4**, including two entirely new discoveries never caught before because nothing had ever curled
+  their raw HTTP status: `(shop)/b/[slug]` (brand page) and `(shop)/c/[...slug]` (category page),
+  both pre-existing since Phase 1. `(checkout)/checkout` was also found to have its own reachable
+  `redirect()` (its empty-cart guard) broken by the same file, not just its nested
+  `checkout/pay/[orderId]` child as Task 21's note named.
+
+The general rule (confirmed by curling a clean, freshly built+seeded server after each change, and
+by inspecting the raw response body for both the skeleton's `animate-pulse` markup and the real
+resolved content in the same streamed response): **any `loading.tsx` anywhere in a route's
+ancestry — its own sibling file, or any ancestor's, even one a more specific file "overrides" —
+inserts a Suspense boundary that starts streaming a 200 before a deeper `notFound()`/`redirect()`
+runs.** Moving the check into `generateMetadata` does not help (Next streams the body concurrently
+with metadata resolution). Moving it into a parent `layout.tsx` does not help either — this
+contradicts an initial hypothesis from this same follow-up; confirmed by building a real
+`(shop)/offline/layout.tsx` experiment and curling it, still 200, then discarding it. The only fix
+that actually works is removing every `loading.tsx` in the full ancestry chain. The one case this
+does **not** apply to is a `redirect()`/`notFound()` called directly inside a layout component with
+no Suspense boundary of the layout's own in between — which is exactly why `account/addresses`,
+`account/loyalty`, `account/notifications`, `account/settings` and `account/wishlist` keep their
+own `loading.tsx` safely: `(account)/layout.tsx`'s identical unauthenticated check always redirects
+first, making each page's own redirect branch genuinely dead code.
+
+Removed `loading.tsx` from all 10 files in the affected ancestry chains (2 of the 12 routes,
+`(product)/p/[slug]` and `(checkout)/order/[orderNumber]/confirmation`, never had one of their own
+to begin with): `(shop)/loading.tsx`, `(shop)/[...rest]/loading.tsx`, `(shop)/offline/loading.tsx`,
+`(shop)/b/[slug]/loading.tsx`, `(shop)/c/[...slug]/loading.tsx`, `(checkout)/checkout/loading.tsx`,
+`(checkout)/checkout/pay/[orderId]/loading.tsx`, `(account)/account/loading.tsx`,
+`(account)/account/orders/loading.tsx`, `(account)/account/orders/[orderNumber]/loading.tsx`. The
+cost is a lost loading skeleton on routes with no control-flow risk of their own (home,
+`account`/`account/orders` overview pages) — a cosmetic trade, not a correctness one.
+`scripts/check-loading.ts`'s `IGNORED_ROUTES` and its test were updated to the final 12-route list
+and documented with the corrected reasoning. Verified end to end: `pnpm check:loading` reports 0,
+and a live curl pass against a clean build confirmed every one of the 12 routes' real status code
+(404/307/308 as appropriate) plus that the 5 `(account)/**` pages that keep their `loading.tsx`
+still correctly 307 when unauthenticated.
+
+### `check:bundle` — closed almost all of the gap via further code-splitting, no features cut
+
+Measured before this follow-up (product 237.9 kB, category 196.6 kB, home 195.0 kB — see Task 19).
+Root-caused and fixed, in order:
+
+1. **`src/features/reviews/schemas.ts` imported `zod` at module scope** alongside a plain
+   `REVIEW_SORTS`/`ReviewSort` export; `review-list.tsx` (rendered on the product page) imported
+   only the latter, but ES module semantics meant the whole zod-dependent file — the entire zod
+   runtime, ~26 kB gzipped — was bundled into the client regardless. Split `REVIEW_SORTS`/
+   `ReviewSort` into a new zod-free `src/features/reviews/constants.ts`; `schemas.ts` re-exports
+   from it, `review-list.tsx` now imports directly from it. **Product 237.9 → 211.6 kB.**
+2. **A shared chunk of low-level Radix primitives** (`react-dismissable-layer`, `react-focus-
+   guards`, `react-focus-scope`, `react-portal`, `react-presence`, `react-remove-scroll` and its
+   sub-deps) was present on all three gated routes because several always-mounted components
+   statically imported a `Dialog`/`Sheet`-family component each only needs for a rare interaction:
+   `AccountMenuSignedIn`'s dropdown, `CompareDrawer`, `CountrySwitcher`'s "also switch currency?"
+   confirmation, `MobileNav`'s drawer, `WishlistButton`'s guest-sign-in prompt,
+   `CompareButton`'s category-conflict prompt, `StockAlertDialog` (product only),
+   `FilterSheet` (category/brand/search only) and `WriteReviewForm`'s image upload (product only,
+   already gated by `canReview` but still statically imported). Each was split behind
+   `next/dynamic`, each confirmed safe by the project's own established pattern (`ssr: true` keeps
+   full SSR correctness; `Markdown`/`MarkdownField` already relied on the same pattern from Task
+   19).
+3. **A real pitfall, found and fixed empirically, not by guesswork:** wrapping a whole component
+   in `next/dynamic` and rendering it *unconditionally* from a Server Component does **not**
+   reliably defer it — confirmed for `FilterSheet`, whose dynamic-split chunk was still being
+   merged back into the page's eager bundle because a synchronous sibling (`FilterSidebar`) shared
+   a module with it (`filter-controls.tsx`). Proved this two ways: (a) guarding the JSX with
+   `{false && <FilterSheet/>}` changed nothing — the static `import` statement itself is what
+   matters to webpack's build-time manifest, not any runtime-reachability the JSX implies; only
+   deleting the import outright changed the measured size; (b) the same test against `MobileNav`
+   (also unconditional, also Server-Component-rendered) showed **zero** change when its import was
+   deleted — that one really was already fully deferred. The fix that reliably works, matching the
+   pattern already proven for `WishlistSignInDialog`/`CompareConflictDialog`: gate the
+   `dynamic()`-wrapped heavy content behind *real client state*, evaluated `false` on first render
+   (a plain `<button onClick>` setting `open = true`, not a Radix `SheetTrigger`/`DialogTrigger`),
+   so the Server Component's render never needs the module at all until a user actually clicks.
+   Rewrote `FilterSheet` this way (trigger + lazy `FilterSheetContent`).
+4. **Final measured numbers** (`pnpm check:bundle`, clean `rm -rf .next && pnpm build` after a
+   fresh `pnpm db:seed`):
+
+   | Route | Before this follow-up | After | Budget | Still over by |
+   |---|---|---|---|---|
+   | Product (`(product)/p/[slug]`) | 237.9 kB | **199.7 kB** | 180 kB | 19.7 kB |
+   | Category (`(shop)/c/[...slug]`) | 196.6 kB | **183.2 kB** | 180 kB | 3.2 kB |
+   | Home (`(shop)/page`) | 195.0 kB | **182.0 kB** | 180 kB | 2.0 kB |
+
+5. **The remaining gap, and the one option deliberately *not* taken.** What's left on all three
+   routes is now dominated by code that is either unavoidable (Next/React's own runtime, ~75 kB +
+   ~53 kB) or a genuine floor for a feature this app still needs: `next-intl`'s i18n runtime
+   (~12 kB — both locales are a hard requirement), `sonner` + `@radix-ui/react-slot` (~11 kB — the
+   toast feedback used across cart/wishlist/currency/etc., plus the primitive `Button`'s `asChild`
+   depends on), `clsx`/`tailwind-merge` (~9 kB — the `cn()` helper used by nearly every styled
+   component), and (product only) the page's own feature code — reviews, purchase actions, related
+   products — at ~13 kB. Measured via the real `webpack-bundle-analyzer` JSON (package-by-package
+   `statSize`, not string-grepping a minified bundle, which gives false negatives for minified
+   identifiers), the single largest remaining item by far is **`@sentry/nextjs`'s client SDK**
+   (core + the Next.js integration + `@sentry/browser` + `@sentry-internal/browser-utils`): roughly
+   37–38 kB gzipped, even after Task 19's existing `__SENTRY_TRACING__: false` fix already removed
+   `browserTracingIntegration` and its ~45 modules. Cutting this further — disabling Sentry's
+   client-side error capture entirely, the one action left that would close the rest of the gap —
+   was **not done**, for two reasons: first, it is exactly the kind of correctness/observability
+   cut the supervisor's instruction said to avoid "if at all possible," and every other avenue
+   (the 9 splits above) was exhausted first, each a genuine zero-feature-loss win; second, even
+   fully removing it would not close product's own gap alone (product would still need ~19.7 kB
+   more after losing basic error capture for every visitor, while category/home would fall well
+   under budget) — it is not a clean trade even on its own terms. This is flagged here, with exact
+   numbers, as the one remaining lever for a future phase to weigh explicitly (e.g., lazy-loading
+   Sentry's init behind `requestIdleCallback` after first paint, or accepting a short window with
+   no client error capture) rather than left as a vague "decide later."
+
+### Full gate (after both fixes)
+
+`pnpm typecheck` ✓ · `pnpm lint` ✓ · `pnpm test:unit` — 138 files / 678 tests ✓ (1 pre-existing test
+updated for `StockAlertDialog` now being `next/dynamic`-wrapped, matching the established
+`findByRole` pattern already used for `Markdown`) · `pnpm test:int` (with
+`PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION=yes`) — 86 files / 504 tests ✓ · `pnpm i18n:check` —
+751 keys in both locales ✓ · `pnpm check:loading` — 0 ✓ · `pnpm check:bundle` — still FAIL (see
+numbers above; a hard 180 kB gate, now much closer) · full `pnpm exec playwright test tests/e2e/`
+(desktop + mobile projects, one clean run, no interleaved manual testing) — 127 passed, 1 skipped,
+0 failed.
+
+### New files
+
+`src/features/reviews/constants.ts`, `src/components/layout/account-menu-signed-in.tsx`,
+`src/components/compare/compare-drawer-impl.tsx`, `src/components/layout/country-switch-confirm-dialog.tsx`,
+`src/components/wishlist/wishlist-sign-in-dialog.tsx`, `src/components/compare/compare-conflict-dialog.tsx`,
+`src/components/catalog/filter-sheet-content.tsx` (replacing the now-removed `filter-sheet-impl.tsx`).

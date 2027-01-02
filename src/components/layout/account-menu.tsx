@@ -1,15 +1,21 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { UserIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Link } from '@/lib/i18n/navigation';
+
+/**
+ * The signed-in dropdown (and the Radix `DropdownMenu` primitive it needs, ~11 kB gzipped) is
+ * split into its own lazily-fetched chunk (Task 19/24, 01-product-spec.md §6's 180 kB budget):
+ * most page loads are guests, who only ever see the plain sign-in link below, but the whole
+ * module — including the unconditionally-imported Radix dependency — used to load for every
+ * visitor regardless, since ES modules execute in full once imported no matter which branch of
+ * `AccountMenu` actually renders.
+ */
+const AccountMenuSignedIn = dynamic(() =>
+  import('./account-menu-signed-in').then((m) => m.AccountMenuSignedIn),
+);
 
 export function AccountMenu({
   isSignedIn,
@@ -32,27 +38,5 @@ export function AccountMenu({
     );
   }
 
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={t('account')}
-        className="inline-flex size-11 items-center justify-center rounded-full hover:bg-accent"
-      >
-        <UserIcon aria-hidden className="size-5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem asChild>
-          <Link href="/account/orders">{t('orders')}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/account/wishlist">{t('wishlist')}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href="/account/settings">{t('settings')}</Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => void signOutAction()}>{t('signOut')}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return <AccountMenuSignedIn signOutAction={signOutAction} />;
 }

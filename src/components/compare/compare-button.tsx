@@ -1,19 +1,21 @@
 'use client';
 
 import { Scale } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { useCompare, type CompareEntry } from './compare-store';
+
+/**
+ * `CompareButton` renders once per product card, so its category-conflict `Dialog` (and the Radix
+ * `Dialog` runtime it needs) is split into its own lazily-fetched chunk (Task 19/24,
+ * 01-product-spec.md §6's 180 kB budget): most comparisons never hit this rare conflict path.
+ */
+const CompareConflictDialog = dynamic(() =>
+  import('./compare-conflict-dialog').then((m) => m.CompareConflictDialog),
+);
 
 export function CompareButton({ productId, categoryPath }: { productId: string; categoryPath: string }) {
   const t = useTranslations('compare');
@@ -34,30 +36,18 @@ export function CompareButton({ productId, categoryPath }: { productId: string; 
         <Scale className="size-4" aria-hidden />
         {active ? t('added') : t('compare')}
       </Button>
-      <Dialog
-        open={conflict !== null}
-        onOpenChange={(open) => {
-          if (!open) setConflict(null);
-        }}
-      >
-        <DialogContent>
-          <DialogTitle>{t('replaceTitle')}</DialogTitle>
-          <DialogDescription>{t('replaceDescription')}</DialogDescription>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">{t('cancel')}</Button>
-            </DialogClose>
-            <Button
-              onClick={() => {
-                if (conflict !== null) toggle(conflict, { replaceCategory: true });
-                setConflict(null);
-              }}
-            >
-              {t('replace')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {conflict !== null && (
+        <CompareConflictDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setConflict(null);
+          }}
+          onReplace={() => {
+            toggle(conflict, { replaceCategory: true });
+            setConflict(null);
+          }}
+        />
+      )}
     </>
   );
 }

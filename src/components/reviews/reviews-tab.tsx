@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/lib/i18n/navigation';
@@ -7,7 +8,13 @@ import { listReviews } from '@/features/reviews/actions';
 import type { ReviewDTO, ReviewSummaryDTO, ReviewSort } from '@/features/reviews';
 import { ReviewSummary } from './review-summary';
 import { ReviewList } from './review-list';
-import { WriteReviewForm } from './write-review-form';
+
+/**
+ * `WriteReviewForm` (its image upload, especially) is only ever rendered for the small share of
+ * visitors `canReview` is true for, so it is split into its own lazily-fetched chunk (Task 19/24,
+ * 01-product-spec.md §6's 180 kB budget) rather than shipping it to every product-page visitor.
+ */
+const WriteReviewForm = dynamic(() => import('./write-review-form').then((m) => m.WriteReviewForm));
 
 export function ReviewsTab({
   productId,

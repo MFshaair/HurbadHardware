@@ -16,7 +16,7 @@ vi.mock('@/lib/i18n/navigation', () => ({
 }));
 
 describe('PurchaseActions', () => {
-  it('uses the configured support number and includes product context for an out-of-stock variant', () => {
+  it('uses the configured support number and includes product context for an out-of-stock variant', async () => {
     render(
       <NextIntlClientProvider
         locale="en"
@@ -43,7 +43,10 @@ describe('PurchaseActions', () => {
         />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByRole('button', { name: 'Notify me' })).toBeInTheDocument();
+    // `StockAlertDialog` is `next/dynamic`-wrapped (Task 19/24: keeps the Radix `Dialog` runtime
+    // out of every product-page visitor's initial JS), so it only appears once the lazy chunk
+    // resolves.
+    expect(await screen.findByRole('button', { name: 'Notify me' })).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Ask on WhatsApp' });
     expect(link).toHaveAttribute('href', expect.stringContaining('https://wa.me/252611111111?text='));
     expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain(

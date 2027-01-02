@@ -2,21 +2,23 @@
 
 import { useState, useTransition } from 'react';
 import { Heart } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Link, usePathname } from '@/lib/i18n/navigation';
+import { usePathname } from '@/lib/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { useStore } from '@/components/layout/store-context';
 import { toggleWishlist } from '@/features/wishlist/actions';
+
+/**
+ * `WishlistButton` renders once per product card, so its guest-sign-in-prompt `Dialog` (and the
+ * Radix `Dialog` runtime it needs) is split into its own lazily-fetched chunk (Task 19/24,
+ * 01-product-spec.md §6's 180 kB budget): most visitors never hit this rare guest-only path.
+ */
+const WishlistSignInDialog = dynamic(() =>
+  import('./wishlist-sign-in-dialog').then((m) => m.WishlistSignInDialog),
+);
 
 export function WishlistButton({
   productId,
@@ -69,28 +71,9 @@ export function WishlistButton({
         <Heart className={cn('h-5 w-5', inWishlist && 'fill-danger text-danger')} aria-hidden />
       </Button>
 
-      <Dialog open={promptOpen} onOpenChange={setPromptOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('signInTitle')}</DialogTitle>
-            <DialogDescription>{t('signInDescription')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setPromptOpen(false);
-              }}
-            >
-              {t('cancel')}
-            </Button>
-            <Button asChild>
-              <Link href={{ pathname: '/sign-in', query: { next: pathname } }}>{t('signInCta')}</Link>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {promptOpen && (
+        <WishlistSignInDialog open={promptOpen} onOpenChange={setPromptOpen} nextPath={pathname} />
+      )}
     </>
   );
 }
