@@ -94,6 +94,7 @@ export async function Footer({
                   alt={payment.label}
                   width={80}
                   height={28}
+                  sizes="80px"
                   className="h-7 w-20"
                 />
               ))}

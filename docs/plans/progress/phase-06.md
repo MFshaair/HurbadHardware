@@ -854,3 +854,60 @@ see below). Also, while chasing the budget: `src/components/ui/markdown.tsx` (sp
 - All 6 new unit tests for `check-bundle.ts` pass, plus the 2 updated `Markdown`-consumer tests.
   Full gate otherwise green: typecheck, lint, 656 unit tests, 494 integration tests (after the
   `RANGE` fix above), i18n:check, build.
+
+## Task 20 — Image pipeline audit (M6) — DONE
+
+`scripts/check-images.ts`, `tests/unit/scripts/check-images.test.ts`. Modified: `package.json`
+(`check:images`), plus every storefront file the audit found a real finding in (listed below).
+
+- All 7 unit tests passed verbatim against the plan's own implementation on the first attempt.
+- **Found a real bug in the script itself, not in the codebase it audits**, while running
+  `pnpm check:images` (Step 4) against the real storefront: the tag-matching regex,
+  `/<Image\b[\s\S]*?\/?>/g`, is non-greedy and stops at the *first* bare `>` — but
+  `src/components/catalog/product-gallery.tsx`'s main image has
+  `alt={main.alt.length > 0 ? main.alt : productName}`, whose `length > 0` comparison contains a
+  bare `>` that isn't a tag close at all. That truncated the match before it ever reached the
+  tag's real `sizes="…"` attribute, producing a false `MISSING_SIZES` finding on an image that was
+  already fully compliant. Fixed by requiring the self-closing `/>` instead of a bare `>`
+  (`Image` never takes children, so this is always safe) — re-ran the unit tests to confirm this
+  didn't break any of the plan's own fixtures, then re-ran the real audit and this finding
+  disappeared, dropping from 7 to 5 real findings. Documenting this explicitly because it's the
+  inverse of every other task's "fix the real code, not the validator" rule: this time the
+  validator itself had the bug.
+- Fixed the 5 real findings:
+  - `src/components/account/order-detail.tsx`: a raw `<img>` (with an `eslint-disable` comment
+    claiming "server component, no need for next/image's optimizer config here" — not actually
+    true; `next/image` works in Server Components same as anywhere else) replaced with `next/image`
+    (`fill`, `sizes="64px"` matching the `h-16 w-16` box, real `alt={i.name}` instead of the
+    original's `alt=""`), matching `cart-line.tsx`'s already-established `fill`+fixed-px-`sizes`
+    pattern for small thumbnails.
+  - `src/components/checkout/PaymentMethodPicker.tsx` (×2) and `src/components/home/brand-strip.tsx`
+    and `src/components/layout/footer.tsx`: fixed-size logos (`width`+`height`, no `fill`) missing
+    `sizes` — added the fixed pixel width as `sizes` (`"48px"`, `"40px"`, `"96px"`, `"80px"`) for
+    each, matching their own `width` prop.
+  - `src/components/home/hero-carousel.tsx`: **a real, pre-existing bug that traces all the way
+    back to Phase 1's own original plan** (`docs/plans/phase-01-catalog.md` lines 7580/7588 already
+    had `priority={index === 0}` on *both* the mobile and desktop image variants of the same
+    responsive pair) — Next.js preloads every `priority` image unconditionally regardless of which
+    the `sm:hidden`/`sm:block` CSS actually displays, so the hero was always preloading twice the
+    LCP bytes it needed to. Removed `priority` from the desktop variant only, keeping it on the
+    mobile one (majority of this market's traffic is mobile, per `02-architecture.md`'s target
+    audience, and the mobile variant renders first in the DOM).
+  - Fixing that last one surfaced a **second**, smaller issue in the fix itself: an inline
+    `// priority` explanatory comment placed *inside* the second `<Image … />` tag (between its
+    props) still matched `/\bpriority\b/` even though the prop itself was gone, since the regex
+    scans the whole tag's raw text including comments — it doesn't parse JS. Moved the explanation
+    to a `{/* … */}` JSX comment positioned *between* the two `<Image>` elements instead of inside
+    either tag, which keeps it genuinely outside both regex matches.
+- `pnpm check:images` now reports 0 findings across all 192 scanned files.
+- **Found and fixed an unrelated, pre-existing e2e infra issue while verifying**: the stale
+  Playwright auth storage state at `tests/e2e/.auth/demo-customer.json` (several days old) no
+  longer matched the just-reseeded database's fresh user IDs, causing
+  `journeys/08-account-orders.spec.ts` to silently redirect to the sign-in page instead of the
+  account area — not caused by this task's diff (confirmed by reproducing on a clean re-run after
+  `rm -rf tests/e2e/.auth`, which regenerates it and fixes both failing tests). Same general lesson
+  as the `.next/cache` staleness found in Task 18: anything cached across a DB reseed needs
+  clearing, storage state included.
+- Full gate green: typecheck, lint, 664 unit tests, 499 integration tests, i18n:check, build, and
+  e2e (`catalog.spec.ts` 26/26, `journeys/08`+`09` 4/4 after the auth-state fix; full suite run
+  separately to confirm no other regression from the five image-component edits above).

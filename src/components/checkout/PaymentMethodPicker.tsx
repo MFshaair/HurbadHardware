@@ -44,6 +44,7 @@ export function PaymentMethodPicker({
             role="presentation"
             width={48}
             height={30}
+            sizes="48px"
             className="shrink-0"
           />
           <span className="min-w-0">
@@ -59,6 +60,7 @@ export function PaymentMethodPicker({
               role="presentation"
               width={40}
               height={26}
+              sizes="40px"
               className="ml-auto shrink-0"
             />
           )}
