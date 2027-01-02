@@ -34,6 +34,7 @@
     "check:images": "tsx scripts/check-images.ts",
     "check:loading": "tsx scripts/check-loading.ts",
     "check:caching": "tsx scripts/check-caching.ts",
+    "check:fonts": "tsx scripts/check-fonts.ts",
     "inngest:dev": "npx inngest-cli@latest dev -u http://localhost:3000/api/inngest",
     "lhci": "lhci autorun",
     "prepare": "lefthook install"

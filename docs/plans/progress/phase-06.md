@@ -977,3 +977,35 @@ see below). Also, while chasing the budget: `src/components/ui/markdown.tsx` (sp
   directly for its raw HTTP status (308/404/307 as appropriate) rather than trusting only
   Playwright's content assertions, since this whole bug class is invisible to a test that just
   checks rendered text after following redirects.
+
+## Task 22 — Font loading verification — DONE
+
+`scripts/check-fonts.ts`, `tests/unit/scripts/check-fonts.test.ts`, `tests/e2e/fonts.spec.ts`.
+Modified: `package.json` (`check:fonts`).
+
+- **The plan's own font names and import location don't match this codebase** (same
+  "prerequisite mismatch" pattern as every earlier task, confirmed against `src/app/globals.css`
+  directly): the required packages are `@fontsource-variable/sora` (display) and
+  `@fontsource-variable/dm-sans` (body) — not `@fontsource-variable/inter`, which isn't even a
+  dependency here — and both are imported with plain `@import '@fontsource-variable/…';`
+  statements directly in `globals.css` itself, not from `src/app/layout.tsx` as the plan assumed
+  (there's a `[locale]/layout.tsx` but no bare `src/app/layout.tsx` for a font import to live in
+  at all in this route structure). Adjusted `REQUIRED_IMPORTS` and the unit test fixtures to the
+  real names, and added `globals.css` itself to the scanned file list in `main()` (the testable
+  `auditFonts` function's own logic needed no change — it just checks whatever file list and CSS
+  string it's given).
+- **`MISSING_FONT_DISPLAY_SWAP`'s real check needed the same kind of `main()`-only fix**: the
+  literal `font-display: swap` text the rule looks for doesn't exist anywhere in `globals.css`'s
+  own source in this codebase — it lives inside each imported fontsource package's own CSS
+  (confirmed: `grep font-display node_modules/@fontsource-variable/dm-sans/index.css` finds it
+  twice), which `globals.css`'s plain `@import` statement doesn't inline into the text a
+  source-scanning script would read. Fixed by having `main()` additionally resolve and concatenate
+  each imported package's own `index.css` (from `node_modules`) before running the swap check,
+  rather than relaxing the check itself.
+- All 5 unit tests passed verbatim (once adapted to the real font names) on the first attempt.
+  `pnpm check:fonts` reports 0 findings across 121 scanned files. `tests/e2e/fonts.spec.ts`'s own
+  `toContain('Sora')` assertion for the display-font check happened to already match this
+  codebase's real display font, needing no change.
+- Full gate green: typecheck, lint, 678 unit tests, 504 integration tests, i18n:check, build, and
+  e2e (`fonts.spec.ts` 4/4 across desktop + mobile: no font request left the page's own origin,
+  and the display font on headings is Sora).
