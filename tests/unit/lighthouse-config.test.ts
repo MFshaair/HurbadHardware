@@ -7,7 +7,7 @@ const json = (p: string): unknown => JSON.parse(readFileSync(resolve(root, p), '
 
 interface Lhrc {
   ci: {
-    collect: { url: string[]; numberOfRuns: number; settings: { preset: string; budgetsPath?: string } };
+    collect: { url: string[]; numberOfRuns: number; settings: { formFactor: string; budgetsPath?: string } };
     assert: { assertions: Record<string, [string, { minScore?: number; maxNumericValue?: number }]> };
     upload: { target: string };
   };
@@ -17,9 +17,13 @@ describe('.lighthouserc.json encodes the 01 §6 budget', () => {
   const rc = json('.lighthouserc.json') as Lhrc;
 
   it('collects the three required mobile URLs three times each (12 §1)', () => {
-    expect(rc.ci.collect.settings.preset).toBe('mobile');
+    expect(rc.ci.collect.settings.formFactor).toBe('mobile');
     expect(rc.ci.collect.numberOfRuns).toBe(3);
-    expect(rc.ci.collect.url).toEqual(['/en', '/en/c/smartphones', '/en/p/samsung-galaxy-s25-256gb']);
+    expect(rc.ci.collect.url).toEqual([
+      'http://localhost:3000/en',
+      'http://localhost:3000/en/c/smartphones',
+      'http://localhost:3000/en/p/samsung-galaxy-s25-256gb',
+    ]);
   });
 
   it('fails (not warns) on performance < 0.85, LCP > 2.5 s and CLS > 0.1', () => {
