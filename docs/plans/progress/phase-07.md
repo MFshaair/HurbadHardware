@@ -519,3 +519,43 @@ Verification: `pnpm exec vitest run tests/unit/repo-hygiene.test.ts --project un
 `pnpm audit --prod --audit-level=high` exits 0; `pnpm typecheck && pnpm lint && pnpm format:check`
 clean; `pnpm test:unit` 145 files/773 tests; `pnpm test:int` 91 files/570 tests; `pnpm build`
 succeeds.
+
+## Task 12 — Lighthouse CI with the product budget — DONE
+
+Replaced `.lighthouserc.json` (Phase 0's version asserted everything at `warn` and had no
+resource budget) with the plan's draft verbatim: `error`-level LCP/CLS/performance/accessibility/
+SEO/TBT/TTFB/script-size assertions, `preset: mobile`, `budgetsPath` pointing at the new
+`lighthouse-budgets.json` (per-path script/stylesheet/font/image/third-party budgets for `/en`,
+`/en/c/*` and `/en/p/*`). Added `tests/unit/lighthouse-config.test.ts` (4 tests) machine-checking
+the budget against the product spec instead of relying on anyone eyeballing the JSON. Added
+`scripts/lhci-gate.ts` and a new `lighthouse` job in CI (`needs: [e2e]`, `if:
+github.event_name == 'pull_request'` — it runs against the Vercel preview URL, not the CI
+container, so it's a separate job rather than a step in `e2e`), continuing on the `lhci` step's own
+error so the gate script's 10%-overshoot tolerance decides pass/fail rather than `lhci assert`'s own
+strict 0%-tolerance exit code.
+
+Verified the gate script's field assumptions against the installed `@lhci/cli@0.15.1` /
+`@lhci/utils@0.15.1` source rather than trusting the plan's draft interface comment blind: confirmed
+`lhci assert` really does write `.lighthouseci/assertion-results.json` (`saved-reports.js`'s
+`ASSERTION_RESULTS_PATH`), and confirmed the operator set actually produced (`assertions.js`'s
+`AUDIT_TYPE_OPERATORS`: `minScore` → `>=`, `maxNumericValue`/`maxLength` → `<=`) matches the gate's
+overshoot formula. **Found one real inaccuracy in the plan's draft**: each result's `name` field is
+the assertion *type* (`"minScore"`, `"maxNumericValue"`) carried over from the raw assertion
+evaluator, not the audit being asserted — the actual audit id (`"categories:performance"`,
+`"largest-contentful-paint"`, etc.) is a separate `auditId` field merged in one layer up
+(`getAllAssertionResultsForUrl`). Using `name` as the draft did would have made every failure
+message print an uninformative `"ERROR minScore on <url>..."` with no way to tell which check
+failed — fixed the script to print `auditId` instead, added a comment explaining why, kept `name`
+field in the interface only because the real payload still carries it.
+
+No live Lighthouse run against a server was performed in this task — that needs a running
+preview/production build and real product-page content to measure against, which is exactly what
+Task 13's measure-fix loop is for; this task's own scope (per its plan) is the config and the CI
+wiring, machine-verified against the spec and the real `@lhci` source, not a first real
+measurement.
+
+Verification: `pnpm exec vitest run tests/unit/lighthouse-config.test.ts --project unit` 4/4 pass
+(failed on the warn-level/no-budget-file config before the rewrite, confirmed); `tsx scripts/
+lhci-gate.ts .lighthouseci` exits 0 with "no assertion results" when the directory doesn't exist yet
+(smoke-tested); CI YAML re-parsed with `yaml.safe_load` after the edit; `pnpm typecheck && pnpm
+lint && pnpm format:check` clean; `pnpm test:unit` 146 files/777 tests.

@@ -124,6 +124,30 @@ jobs:
           name: playwright-report-${{ matrix.shard }}
           path: playwright-report
 
+  lighthouse:
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Wait for the Vercel preview
+        id: preview
+        uses: patrickedqvist/wait-for-vercel-preview@v1.3.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          max_timeout: 600
+      - name: Lighthouse CI
+        run: pnpm lhci --collect.url=${{ steps.preview.outputs.url }}/en --collect.url=${{ steps.preview.outputs.url }}/en/c/smartphones --collect.url=${{ steps.preview.outputs.url }}/en/p/samsung-galaxy-s25-256gb
+        env:
+          LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+        continue-on-error: true
+      - name: Fail on a budget breach greater than 10%
+        run: tsx scripts/lhci-gate.ts .lighthouseci
+
   deploy-prod:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_PROD_DEPLOY == 'true'
     needs: [static, unit, integration, e2e]
